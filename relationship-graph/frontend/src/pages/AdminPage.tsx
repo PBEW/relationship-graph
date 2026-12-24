@@ -2,6 +2,7 @@ import { HeartHandshake, History, Tag, UserCog, UsersRound, type LucideIcon } fr
 import { useSearchParams } from "react-router-dom";
 
 import { PageHeader } from "@/components/common/PageHeader";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
@@ -70,7 +71,7 @@ export function AdminPage() {
   const tab = sections.find((section) => section.value === requested)?.value ?? "people";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
+    <PageContainer>
       <PageHeader title="จัดการข้อมูล" description="เพิ่ม แก้ไข และดูแลข้อมูลของกลุ่ม" />
 
       <Tabs
@@ -111,6 +112,6 @@ export function AdminPage() {
           </TabsContent>
         ))}
       </Tabs>
-    </div>
+    </PageContainer>
   );
 }

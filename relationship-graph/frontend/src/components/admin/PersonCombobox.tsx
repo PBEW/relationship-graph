@@ -1,7 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
+import { getApiErrorMessage } from "@/api/client";
 import { getPersonProfile } from "@/api/people";
 import { listPeople } from "@/api/people";
 import { PersonAvatar } from "@/components/people/PersonAvatar";
@@ -16,7 +18,10 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useCreatePerson } from "@/hooks/usePersonMutations";
 import { cn } from "@/lib/utils";
+
+const CREATE_OPTION = "create-person";
 
 interface PersonComboboxProps {
   value: string | undefined;
@@ -26,6 +31,8 @@ interface PersonComboboxProps {
   excludeId?: string;
   placeholder?: string;
   "aria-label"?: string;
+  /** Offers to add the typed name as a new person when nobody found has it. */
+  allowCreate?: boolean;
 }
 
 export function PersonCombobox({
@@ -35,14 +42,21 @@ export function PersonCombobox({
   excludeId,
   placeholder = "เลือกคน...",
   "aria-label": ariaLabel,
+  allowCreate,
 }: PersonComboboxProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [highlighted, setHighlighted] = useState("");
   const debouncedSearch = useDebounce(search, 200);
+  const queryClient = useQueryClient();
+  const createPerson = useCreatePerson();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["people", "combobox", debouncedSearch],
-    queryFn: () => listPeople({ search: debouncedSearch || undefined, per_page: 20 }),
+  // Trimmed: the API matches the text as sent, so a trailing space would hide an
+  // existing person and offer to add them again.
+  const searchTerm = debouncedSearch.trim();
+  const { data, isLoading, isFetching, isSuccess } = useQuery({
+    queryKey: ["people", "combobox", searchTerm],
+    queryFn: () => listPeople({ search: searchTerm || undefined, per_page: 20 }),
     enabled: open,
   });
 
@@ -63,6 +77,38 @@ export function PersonCombobox({
 
   const people = (data?.items ?? []).filter((p) => p.id !== excludeId);
 
+  const newName = search.trim();
+  // Only once the results are for exactly this text, and nobody in them (the
+  // excluded person included) already goes by it.
+  // shortcut: only the 20 results fetched are checked, so an exact name past them
+  // is offered as new; add an exact-name lookup if that happens.
+  const canCreate =
+    allowCreate &&
+    !!newName &&
+    debouncedSearch === search &&
+    isSuccess &&
+    !isFetching &&
+    !data.items.some((p) => p.display_name.trim().toLowerCase() === newName.toLowerCase());
+
+  // cmdk only highlights the first option while typing, before these results have
+  // arrived, which left Enter with nothing to choose.
+  const options = [...people.map((p) => p.id), ...(canCreate ? [CREATE_OPTION] : [])];
+  const activeOption = options.includes(highlighted) ? highlighted : (options[0] ?? "");
+
+  const handleCreate = async () => {
+    try {
+      const person = await createPerson.mutateAsync({ display_name: newName });
+      // Seeded so the button shows the name at once, without fetching the profile.
+      queryClient.setQueryData(["person-combobox-selected", person.id], person);
+      onChange(person.id);
+      setOpen(false);
+      setSearch("");
+      toast.success(`เพิ่ม "${newName}" แล้ว ใส่รายละเอียดเพิ่มได้ที่โปรไฟล์`);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err));
+    }
+  };
+
   return (
     <div className="flex min-w-0 gap-1">
       <Popover open={open} onOpenChange={setOpen}>
@@ -80,8 +126,13 @@ export function PersonCombobox({
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-(--radix-popover-trigger-width) min-w-60 p-0">
-          <Command shouldFilter={false}>
-            <CommandInput placeholder="ค้นหาคน..." value={search} onValueChange={setSearch} />
+          <Command shouldFilter={false} value={activeOption} onValueChange={setHighlighted}>
+            <CommandInput
+              placeholder={allowCreate ? "ค้นหา หรือพิมพ์ชื่อคนใหม่" : "ค้นหาคน..."}
+              maxLength={allowCreate ? 120 : undefined}
+              value={search}
+              onValueChange={setSearch}
+            />
             <CommandList>
               <CommandEmpty>{isLoading ? "กำลังค้นหา..." : "ไม่พบข้อมูลคน"}</CommandEmpty>
               <CommandGroup>
@@ -102,6 +153,12 @@ export function PersonCombobox({
                     </span>
                   </CommandItem>
                 ))}
+                {canCreate && (
+                  <CommandItem value={CREATE_OPTION} disabled={createPerson.isPending} onSelect={() => void handleCreate()}>
+                    <Plus className="size-4" />
+                    <span className="min-w-0 wrap-anywhere">เพิ่ม "{newName}" เป็นคนใหม่</span>
+                  </CommandItem>
+                )}
               </CommandGroup>
             </CommandList>
           </Command>

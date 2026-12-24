@@ -8,13 +8,18 @@ import {
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
+import { useMediaQuery } from "@/hooks/useMediaQuery"
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  // At the bottom of a small screen a toast covers a form's save button.
+  const isSmall = useMediaQuery("(max-width: 1023px)")
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      position={isSmall ? "top-center" : "bottom-right"}
       // Sonner's own stylesheet sets 13px and a system font on every toast.
       toastOptions={{ className: "font-sans! text-sm!" }}
       icons={{

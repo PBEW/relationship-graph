@@ -70,10 +70,14 @@ function ringRadius(count: number, compact: boolean): number {
     : Math.max(MIN_RING_RADIUS, count * RING_RADIUS_PER_NEIGHBOR);
 }
 
-// Start at the top so the first neighbour isn't hidden behind the focused
-// person's name label.
-function ringAngle(index: number, count: number): number {
-  return (index / count) * 2 * Math.PI - Math.PI / 2;
+/**
+ * A neighbour's place around the centre. The first one is at the top so that it
+ * isn't hidden behind the focused person's name label.
+ */
+function ringPoint(index: number, count: number, compact: boolean, stretch: number): { x: number; y: number } {
+  const radius = ringRadius(count, compact);
+  const angle = (index / count) * 2 * Math.PI - Math.PI / 2;
+  return { x: Math.cos(angle) * radius * stretch, y: Math.sin(angle) * radius };
 }
 
 /**
@@ -84,28 +88,20 @@ function ringAngle(index: number, count: number): number {
  * scattered across the canvas (they're placed relative to *everyone*), which
  * defeats the point of focusing. A ring is deterministic and stays readable.
  *
- * @param compact the tighter ring for phone-width canvases
+ * @param compact the tighter ring for phones
+ * @param stretch how many times wider than tall the ring is, for a phone on its side
  */
 export function computeRadialLayout(
   centerId: string,
   neighborIds: string[],
   compact = false,
+  stretch = 1,
 ): Map<string, PositionedNode> {
   const positions = new Map<string, PositionedNode>();
   positions.set(centerId, { id: centerId, x: 0, y: 0 });
 
-  const count = neighborIds.length;
-  if (count === 0) return positions;
-
-  const radius = ringRadius(count, compact);
-
   neighborIds.forEach((id, index) => {
-    const angle = ringAngle(index, count);
-    positions.set(id, {
-      id,
-      x: Math.cos(angle) * radius,
-      y: Math.sin(angle) * radius,
-    });
+    positions.set(id, { id, ...ringPoint(index, neighborIds.length, compact, stretch) });
   });
 
   return positions;
@@ -123,10 +119,12 @@ export function parallelBendStep(parallelIndex: number): number {
 
 /** The words printed on a line, in px on screen (the type's icon and a long name such as "เคยเป็นแฟนกัน"). */
 const LABEL_SIZE = { width: 130, height: 32 };
+/** Half an avatar, in graph units. */
+const AVATAR_RADIUS = 28;
 /** A node's name: its top edge below the avatar's centre, and its largest size, in px on screen. */
 const NAME_BOX = { top: 32, width: 112, height: 24 };
 /** How far the words may be counter-scaled while still fitting, tried largest first. */
-const LABEL_SCALES = [5, 4, 3, 2.5, 2.25, 2, 1.9, 1.75, 1.6, 1.5, 1.4, 1.25, 1];
+const LABEL_SCALES = [5, 4, 3.5, 3.25, 3, 2.75, 2.6, 2.5, 2.25, 2, 1.9, 1.75, 1.6, 1.5, 1.4, 1.25, 1];
 /** Preferred first; well clear of both avatars' names at each end. */
 const LABEL_T_CANDIDATES = [
   0.46, 0.66, 0.34, 0.56, 0.76, 0.26, 0.82, 0.4, 0.6, 0.7, 0.3, 0.5, 0.72, 0.22, 0.86, 0.63, 0.37, 0.43, 0.53, 0.79,
@@ -156,12 +154,13 @@ export function ringLabelPoint(
   parallelIndex: number,
   t: number,
   compact: boolean,
+  stretch = 1,
 ): { x: number; y: number } {
-  const radius = ringRadius(count, compact);
-  const angle = ringAngle(index, count);
-  const ux = Math.cos(angle);
-  const uy = Math.sin(angle);
-  const along = EDGE_TRIM + t * (radius - 2 * EDGE_TRIM);
+  const { x, y } = ringPoint(index, count, compact, stretch);
+  const length = Math.hypot(x, y);
+  const ux = x / length;
+  const uy = y / length;
+  const along = EDGE_TRIM + t * (length - 2 * EDGE_TRIM);
   // RelationshipEdge bends towards the side given by the lower id's direction.
   const side = centerId < neighborId ? 1 : -1;
   const across = 2 * t * (1 - t) * parallelBendStep(parallelIndex) * PARALLEL_SPREAD * side;
@@ -173,7 +172,7 @@ export interface RingLabels {
   ts: Map<string, number[]>;
   /** Below this zoom the words would overlap, so the page hides them and the lines speak by colour. */
   wordsMinZoom: number;
-  /** Below this zoom the neighbours' names would run into each other. */
+  /** Below this zoom the names would run into each other or into a face. */
   namesMinZoom: number;
 }
 
@@ -191,11 +190,28 @@ export function computeRingLabels(
   neighborIds: string[],
   linkCounts: Map<string, number>,
   compact: boolean,
+  stretch = 1,
 ): RingLabels {
   const count = neighborIds.length;
-  const radius = ringRadius(count, compact);
-  const chord = count > 1 ? 2 * radius * Math.sin(Math.PI / count) : Infinity;
-  const namesMinZoom = NAME_BOX.width / chord;
+  const points = neighborIds.map((_, index) => ringPoint(index, count, compact, stretch));
+  const everyone = [{ x: 0, y: 0 }, ...points];
+  const namesMinZoom = Math.max(
+    0,
+    ...everyone.flatMap((a, i) =>
+      everyone.slice(i + 1).map((b) => {
+        const dx = Math.abs(a.x - b.x);
+        const dy = Math.abs(a.y - b.y);
+        // Clear of the other's name, and of the other's face.
+        return Math.max(
+          Math.min(NAME_BOX.width / dx, NAME_BOX.height / dy),
+          Math.min(
+            NAME_BOX.width / 2 / Math.max(0, dx - AVATAR_RADIUS),
+            NAME_BOX.height / Math.max(0, dy - AVATAR_RADIUS - NAME_BOX.top),
+          ),
+        );
+      }),
+    ),
+  );
 
   // Neighbours with several links are the hardest to fit, so they choose first.
   const placingOrder = [...neighborIds.entries()].sort(
@@ -211,10 +227,7 @@ export function computeRingLabels(
     });
     const placed: Box[] = [
       nameAt(0, 0),
-      ...neighborIds.map((_, i) => {
-        const angle = ringAngle(i, count);
-        return nameAt(Math.cos(angle) * radius, Math.sin(angle) * radius);
-      }),
+      ...points.map(({ x, y }) => nameAt(x, y)),
     ];
     const ts = new Map<string, number[]>();
 
@@ -224,7 +237,7 @@ export function computeRingLabels(
         const box = LABEL_T_CANDIDATES.map((t) => ({
           t,
           box: {
-            ...ringLabelPoint(centerId, neighborId, index, count, parallelIndex, t, compact),
+            ...ringLabelPoint(centerId, neighborId, index, count, parallelIndex, t, compact, stretch),
             width: LABEL_SIZE.width * scale,
             height: LABEL_SIZE.height * scale,
           },
@@ -245,6 +258,34 @@ export function computeRingLabels(
   // Too crowded even at full size: keep sensible positions but never show the words.
   const fallback = new Map(neighborIds.map((id) => [id, Array<number>(linkCounts.get(id) ?? 1).fill(0.5)]));
   return { ts: fallback, wordsMinZoom: Infinity, namesMinZoom };
+}
+
+/**
+ * The zoom a view's fit should not go below, or 0 when there is none. While
+ * everyone still fits the canvas edge to edge at `readableZoom`, reading wins
+ * over the fit's padding. Once they don't, showing everyone wins and the text
+ * gives way.
+ *
+ * @param positions everyone in the view
+ * @param readableZoom the lowest zoom at which the words and names show
+ * @param width the canvas, in px at zoom 1
+ */
+export function ringFitFloor(
+  positions: { x: number; y: number }[],
+  readableZoom: number,
+  width: number,
+  height: number,
+): number {
+  const xs = positions.map((p) => p.x);
+  const ys = positions.map((p) => p.y);
+  const spanX = (Math.max(...xs) - Math.min(...xs)) * readableZoom;
+  const spanY = (Math.max(...ys) - Math.min(...ys)) * readableZoom;
+  // Names keep their size on screen, so zoomed out they stick out below their
+  // node, and the fit centres the nodes: that much must be free above as well.
+  const nameScale = Math.max(1, readableZoom);
+  const nodeHeight =
+    (AVATAR_RADIUS + NAME_BOX.top) * readableZoom + NAME_BOX.height * (2 * nameScale - readableZoom);
+  return spanX + NAME_BOX.width * nameScale <= width && spanY + nodeHeight <= height ? readableZoom : 0;
 }
 
 /**

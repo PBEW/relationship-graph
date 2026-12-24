@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Pager } from "@/components/common/Pager";
 import { QueryError } from "@/components/common/QueryError";
 import { SearchBar } from "@/components/common/SearchBar";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { PersonCard } from "@/components/people/PersonCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +26,7 @@ import { cn } from "@/lib/utils";
 import type { Gender } from "@/types";
 
 const ALL = "all";
+const GRID_CLASS = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
 export function PeoplePage() {
   const navigate = useNavigate();
@@ -37,7 +39,7 @@ export function PeoplePage() {
 
   const { data, isLoading, isError, error, refetch, isPlaceholderData } = usePeople({
     page,
-    per_page: 20,
+    per_page: 24,
     search: debouncedSearch || undefined,
     gender: gender === ALL ? undefined : gender,
     country: country === ALL ? undefined : country,
@@ -58,7 +60,7 @@ export function PeoplePage() {
   const isFiltered = !!debouncedSearch || gender !== ALL || country !== ALL;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
+    <PageContainer>
       <PageHeader
         title="คนทั้งหมด"
         description="ดูรายชื่อทุกคนในกลุ่ม กดที่ชื่อเพื่อดูว่าเขาเกี่ยวข้องกับใคร"
@@ -123,7 +125,7 @@ export function PeoplePage() {
       {isError ? (
         <QueryError error={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={GRID_CLASS}>
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-32 w-full rounded-2xl" />
           ))}
@@ -149,7 +151,7 @@ export function PeoplePage() {
           />
         )
       ) : (
-        <div className={cn("grid gap-4 transition-opacity duration-200 sm:grid-cols-2", isPlaceholderData && "opacity-60")}>
+        <div className={cn(GRID_CLASS, "transition-opacity duration-200", isPlaceholderData && "opacity-60")}>
           {data.items.map((person) => (
             <PersonCard key={person.id} person={person} />
           ))}
@@ -172,6 +174,6 @@ export function PeoplePage() {
         person={null}
         onCreated={(id) => navigate(`/people/${id}`)}
       />
-    </div>
+    </PageContainer>
   );
 }

@@ -5,6 +5,7 @@ import {
   computeRadialLayout,
   computeRingLabels,
   edgeLabelT,
+  ringFitFloor,
   ringLabelPoint,
   mostConnectedPersonId,
 } from '@/lib/graphLayout';
@@ -120,25 +121,27 @@ describe('computeRingLabels', () => {
   // The words are 130x32 on screen however far the view zooms out, so in graph
   // units they grow by 1/zoom; the page only shows them at wordsMinZoom or above.
   const LABEL = { width: 130, height: 32 };
-  // A small laptop's canvas has about 550px of height to fit the ring into (a
-  // 1280x800 screen about 618), and the fit never goes below 0.5 or above 1.1 on desktop.
+  // The zoom a desktop ring's words must survive: its fit zoom, at most 1.1, on a
+  // small laptop's canvas with about 550px of height for it (a 1280x800 screen
+  // about 618), but no less than 0.5, since a big ring may give its words up to
+  // show everyone (see ringFitFloor).
   const desktopFitZoom = (count: number, height = 550) => {
     const radius = Math.hypot(computeRadialLayout('c', Array.from({ length: count }, (_, i) => `n${i}`)).get('n0')!.x, computeRadialLayout('c', Array.from({ length: count }, (_, i) => `n${i}`)).get('n0')!.y);
     return Math.min(1.1, Math.max(0.5, height / (2 * radius + 170)));
   };
 
-  function ring(count: number, linksEach: number, compact: boolean) {
+  function ring(count: number, linksEach: number, compact: boolean, stretch = 1) {
     const ids = Array.from({ length: count }, (_, i) => `n${i}`);
     const links = new Map(ids.map((id) => [id, linksEach]));
-    return { ids, links, labels: computeRingLabels('center', ids, links, compact) };
+    return { ids, links, labels: computeRingLabels('center', ids, links, compact, stretch) };
   }
 
-  function expectNoOverlap(count: number, linksEach: number, compact: boolean) {
-    const { ids, labels } = ring(count, linksEach, compact);
+  function expectNoOverlap(count: number, linksEach: number, compact: boolean, stretch = 1) {
+    const { ids, labels } = ring(count, linksEach, compact, stretch);
     const scale = 1 / labels.wordsMinZoom;
     const boxes = ids.flatMap((id, index) =>
       labels.ts.get(id)!.map((t, parallel) =>
-        ringLabelPoint('center', id, index, count, parallel, t, compact),
+        ringLabelPoint('center', id, index, count, parallel, t, compact, stretch),
       ),
     );
     for (let a = 0; a < boxes.length; a++) {
@@ -152,7 +155,7 @@ describe('computeRingLabels', () => {
   }
 
   it.each(Array.from({ length: 40 }, (_, i) => i + 1))(
-    'shows the words of a %i-person desktop ring at its fit zoom without overlap',
+    'has room for the words of a %i-person desktop ring at its fit zoom, or at 0.5 if that is lower',
     (count) => {
       expect(ring(count, 1, false).labels.wordsMinZoom).toBeLessThanOrEqual(desktopFitZoom(count));
       expectNoOverlap(count, 1, false);
@@ -196,6 +199,80 @@ describe('computeRingLabels', () => {
 
   it('hides crowded neighbours’ names sooner than sparse ones', () => {
     expect(ring(13, 1, true).labels.namesMinZoom).toBeGreaterThan(ring(4, 1, true).labels.namesMinZoom);
+  });
+
+  it.each([1, 6, 11, 14])('keeps the words of a stretched ring apart too (%i neighbours)', (count) => {
+    expectNoOverlap(count, 1, true, 3.5);
+  });
+
+  it.each([
+    ['wide', false, 1],
+    ['compact', true, 1],
+    ['stretched', true, 3.5],
+  ])('keeps names off each other and off every face in a %s ring', (_, compact, stretch) => {
+    for (let count = 2; count <= 24; count++) {
+      const { ids, labels } = ring(count, 1, compact, stretch);
+      const zoom = labels.namesMinZoom;
+      const everyone = [...computeRadialLayout('center', ids, compact, stretch).values()];
+      // On screen a name is at most 112x24, 32 graph units below its avatar's centre; an avatar is 56 across.
+      for (const a of everyone) {
+        for (const b of everyone) {
+          if (a === b) continue;
+          const dx = Math.abs(a.x - b.x) * zoom + 0.001;
+          const nameToName = Math.abs(a.y - b.y) * zoom + 0.001;
+          const nameToFace = Math.abs((a.y + 32 - b.y) * zoom + 12) + 0.001;
+          expect(dx >= 112 || nameToName >= 24).toBe(true);
+          expect(dx >= 56 + 28 * zoom || nameToFace >= 12 + 28 * zoom).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe('ringFitFloor', () => {
+  /** A ring as the page frames it: React Flow's padded fit, at most 1.1, but no lower than the floor. */
+  function frame(count: number, width: number, height: number) {
+    const ids = Array.from({ length: count }, (_, i) => `n${i}`);
+    const positions = [...computeRadialLayout('center', ids).values()];
+    const labels = computeRingLabels('center', ids, new Map(ids.map((id) => [id, 1])), false);
+    const spanX = Math.max(...positions.map((p) => p.x)) - Math.min(...positions.map((p) => p.x));
+    const spanY = Math.max(...positions.map((p) => p.y)) - Math.min(...positions.map((p) => p.y));
+    const floor = ringFitFloor(positions, Math.max(labels.wordsMinZoom, labels.namesMinZoom), width, height);
+    // A node is 112 wide, and 28 above to 56 below its avatar's centre.
+    const padded = Math.min(1.1, (width * 0.88) / (spanX + 112), (height * 0.84) / (spanY + 84));
+    const zoom = Math.max(padded, floor);
+    return {
+      floor,
+      padded,
+      // The avatars, and names that are 112x24 on screen, all inside the canvas. A
+      // pixel of slack: a full-width name's rounded end may touch the edge.
+      showsEveryone:
+        spanX * zoom + 112 * Math.max(1, zoom) <= width + 1 &&
+        (spanY + 84) * zoom + 2 * 24 * (Math.max(1, zoom) - zoom) <= height,
+      words: zoom >= labels.wordsMinZoom,
+      names: zoom >= labels.namesMinZoom,
+    };
+  }
+
+  it.each([
+    [6, 896, 736],
+    [11, 896, 736],
+    [14, 896, 736],
+    [14, 640, 704],
+    [14, 820, 1000],
+  ])('frames all %i neighbours on a %ix%i canvas with their words and names', (count, width, height) => {
+    expect(frame(count, width, height)).toMatchObject({ showsEveryone: true, words: true, names: true });
+  });
+
+  it('gives up padding to keep the words and names, while everyone fits', () => {
+    const { floor, padded, ...rest } = frame(18, 896, 736);
+    expect(floor).toBeGreaterThan(padded);
+    expect(rest).toEqual({ showsEveryone: true, words: true, names: true });
+  });
+
+  it('has no floor for a ring too big for its words, so everyone is shown without them', () => {
+    expect(frame(24, 896, 736)).toMatchObject({ floor: 0, showsEveryone: true, words: false });
+    expect(ringFitFloor([{ x: 0, y: 0 }], Infinity, 896, 736)).toBe(0);
   });
 });
 

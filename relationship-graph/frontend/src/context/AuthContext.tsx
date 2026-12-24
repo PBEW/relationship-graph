@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import * as authApi from "@/api/auth";
-import { tokenStorage } from "@/api/client";
+import { isServerTrouble, tokenStorage } from "@/api/client";
 import type { UserRole } from "@/types";
 
 interface AuthContextValue {
@@ -13,6 +13,9 @@ interface AuthContextValue {
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
+
+/** How soon to ask again who is signed in when the server didn't answer. */
+const RETRY_MS = 5000;
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -27,17 +30,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
       return;
     }
-    authApi
-      .me()
-      .then((res) => {
-        setUsername(res.username);
-        setRole(res.role);
-      })
-      .catch(() => {
-        tokenStorage.clear();
-        setIsAuthenticated(false);
-      })
-      .finally(() => setIsLoading(false));
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const loadUser = async () => {
+      try {
+        const user = await authApi.me();
+        if (cancelled) return;
+        setUsername(user.username);
+        setRole(user.role);
+      } catch (err) {
+        if (cancelled) return;
+        if (isServerTrouble(err)) {
+          retryTimer = setTimeout(() => void loadUser(), RETRY_MS);
+        } else {
+          tokenStorage.clear();
+          setIsAuthenticated(false);
+        }
+      }
+      setIsLoading(false);
+    };
+    void loadUser();
+    return () => {
+      cancelled = true;
+      clearTimeout(retryTimer);
+    };
   }, [isAuthenticated]);
 
   useEffect(() => {
@@ -58,15 +74,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await authApi.logout();
-    } catch {
-      // token may already be invalid/expired - clear local state regardless
-    }
+    const accessToken = tokenStorage.getAccessToken();
+    // Signed out here first: the server can take a minute to wake up, and the
+    // tab may be closed before it answers.
     tokenStorage.clear();
     setUsername(null);
     setRole(null);
     setIsAuthenticated(false);
+    try {
+      if (accessToken) await authApi.logout(accessToken);
+    } catch {
+      // The token may already be expired, which ends the session just as well.
+    }
   }, []);
 
   const isSuperAdmin = role === "super_admin";

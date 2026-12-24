@@ -157,6 +157,7 @@ export function RelationshipFormDialog({
             value={field.value}
             onChange={field.onChange}
             excludeId={name === "person_a_id" ? personB : personA}
+            allowCreate
           />
           <FormMessage />
         </FormItem>

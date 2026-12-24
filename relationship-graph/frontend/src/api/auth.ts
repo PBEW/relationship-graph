@@ -1,3 +1,5 @@
+import axios from "axios";
+
 import { apiClient } from "@/api/client";
 import type { AuthTokens, UserRole } from "@/types";
 
@@ -6,8 +8,16 @@ export async function login(username: string, password: string): Promise<AuthTok
   return data;
 }
 
-export async function logout(): Promise<void> {
-  await apiClient.post("/auth/logout");
+/**
+ * Ends the session that `accessToken` belongs to. Sent without apiClient, whose
+ * handling of a 401 could sign out whoever has signed in since.
+ */
+export async function logout(accessToken: string): Promise<void> {
+  await axios.post(
+    `${apiClient.defaults.baseURL}/auth/logout`,
+    {},
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
 }
 
 export async function me(): Promise<{ id: string; username: string; role: UserRole }> {

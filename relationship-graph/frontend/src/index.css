@@ -108,6 +108,8 @@
   }
   html {
     color-scheme: light dark;
+    /* Type and spacing grow together above roughly 1440px wide; vh keeps ultrawide screens from blowing up. */
+    font-size: clamp(100%, 0.55rem + min(0.5vw, 0.89vh), 150%);
   }
   body {
     @apply bg-background font-sans text-base text-foreground;
@@ -159,6 +161,14 @@
   --xy-minimap-background-color: var(--card);
   --xy-minimap-mask-background-color: color-mix(in srgb, var(--muted) 72%, transparent);
   --xy-minimap-node-background-color: var(--muted-foreground);
+}
+/* The drawing stays in px and is magnified as a whole (see useRemScale): the
+   geometry in graphLayout.ts is in px, while a rem grows with the screen. */
+.react-flow__viewport {
+  --spacing: 4px;
+  --text-xs: 14px;
+  --text-sm: 16px;
+  font-size: 17px;
 }
 .react-flow .react-flow__controls {
   overflow: hidden;

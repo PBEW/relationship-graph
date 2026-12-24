@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,17 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GraphPage } from "@/pages/GraphPage";
 import type { GraphData } from "@/types";
 
-const mocks = vi.hoisted(() => ({ graph: null as GraphData | null }));
+const mocks = vi.hoisted(() => ({
+  graph: null as GraphData | null,
+  fitView: vi.fn(() => Promise.resolve(true)),
+  /** Tells the page that its canvas now has this size. */
+  resizeCanvas: (() => {}) as (width: number, height: number) => void,
+}));
+
+vi.mock("@xyflow/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@xyflow/react")>();
+  return { ...actual, useReactFlow: () => ({ ...actual.useReactFlow(), fitView: mocks.fitView }) };
+});
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock("@/hooks/useGraph", () => ({
@@ -68,7 +78,14 @@ beforeAll(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      observe() {}
+      constructor(callback: (entries: { contentRect: { width: number; height: number } }[]) => void) {
+        this.callback = callback;
+      }
+      callback;
+      observe(element: Element) {
+        if (!element.classList.contains("group/graph")) return;
+        mocks.resizeCanvas = (width, height) => this.callback([{ contentRect: { width, height } }]);
+      }
       unobserve() {}
       disconnect() {}
     },
@@ -163,5 +180,29 @@ describe("GraphPage starting view", () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     } as unknown as MediaQueryList);
+  });
+});
+
+describe("GraphPage re-framing", () => {
+  it("follows every change of the canvas, but leaves a view the user moved alone unless the change is big", async () => {
+    // jsdom has no layout: React Flow reads the canvas as 500x500.
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 120)));
+    renderAt("/graph?person=p2");
+    await settle();
+    mocks.fitView.mockClear();
+
+    mocks.resizeCanvas(500, 470);
+    await settle();
+    expect(mocks.fitView).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "ซูมเข้า" }));
+    await settle();
+    mocks.resizeCanvas(500, 470);
+    await settle();
+    expect(mocks.fitView).toHaveBeenCalledTimes(1);
+
+    mocks.resizeCanvas(300, 470);
+    await settle();
+    expect(mocks.fitView).toHaveBeenCalledTimes(2);
   });
 });

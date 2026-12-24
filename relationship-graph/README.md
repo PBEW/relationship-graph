@@ -130,7 +130,7 @@ All copy is Thai, set in Anuphan, with warm light and dark themes. Every page re
 | `/` | ค้นหา | The front door: a name search with results directly under it (Enter opens the top result, a miss offers to add that person), then totals, the most connected and newest people, and the relationship types. |
 | `/people` | คนทั้งหมด | Everyone, with search, gender and country filters and pagination. |
 | `/people/:id` | Profile | A person's details, their relationships as sentences split into "ตอนนี้" and "จบไปแล้ว" with editing in place, and their timeline. |
-| `/graph` | แผนผัง | The canvas beside a docked panel (a bottom panel on phones). Clicking anyone centres the ring on them and opens their profile in the panel. `?person=<id>` opens on that person and stays in sync so views can be shared; `?view=all` shows everyone. Above 30 people the page opens on the most connected person. |
+| `/graph` | แผนผัง | The canvas beside a docked panel (a bottom panel on phones and tablets). Clicking anyone centres the ring on them and opens their profile in the panel. `?person=<id>` opens on that person and stays in sync so views can be shared; `?view=all` shows everyone. Above 30 people the page opens on the most connected person. |
 | `/admin` | จัดการ | People, relationships and relationship types for everyone; accounts and the activity history for super admins. |
 
 ## Testing

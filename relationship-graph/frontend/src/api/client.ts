@@ -1,4 +1,4 @@
-import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import axios, { AxiosError, CanceledError, type InternalAxiosRequestConfig } from "axios";
 
 import { toThaiErrorMessage, UNKNOWN_ERROR_MESSAGE } from "@/lib/errorMessages";
 import type { AuthTokens } from "@/types";
@@ -81,17 +81,32 @@ apiClient.interceptors.response.use(
   },
 );
 
+/**
+ * Whether the server was unreachable or broken, as opposed to refusing the
+ * sign-in. The free-tier host does this while waking up, and it must not sign
+ * anyone out.
+ */
+export function isServerTrouble(error: unknown): boolean {
+  return axios.isAxiosError(error) && (!error.response || error.response.status >= 500);
+}
+
 let refreshPromise: Promise<string> | null = null;
 
 async function refreshAccessToken(): Promise<string> {
   const refreshToken = tokenStorage.getRefreshToken();
   if (!refreshToken) throw new Error("No refresh token available");
 
-  const response = await axios.post<{ access_token: string }>(
-    `${apiClient.defaults.baseURL}/auth/refresh`,
-    {},
-    { headers: { Authorization: `Bearer ${refreshToken}` } },
-  );
+  const response = await axios
+    .post<{ access_token: string }>(
+      `${apiClient.defaults.baseURL}/auth/refresh`,
+      {},
+      { headers: { Authorization: `Bearer ${refreshToken}` } },
+    )
+    .finally(() => {
+      // Signed out, or someone else signed in, while this was on its way: its
+      // answer, yes or no, is no longer about whoever is here now.
+      if (tokenStorage.getRefreshToken() !== refreshToken) throw new CanceledError();
+    });
   tokenStorage.setAccessToken(response.data.access_token);
   return response.data.access_token;
 }
@@ -103,9 +118,10 @@ apiClient.interceptors.response.use(
       | (InternalAxiosRequestConfig & { _retry?: boolean })
       | undefined;
 
-    const isAuthEndpoint = originalRequest?.url?.includes("/auth/");
+    // A 401 here means a wrong password, not an expired token.
+    const isLogin = originalRequest?.url === "/auth/login";
 
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isLogin) {
       originalRequest._retry = true;
       try {
         refreshPromise ??= refreshAccessToken();
@@ -116,8 +132,10 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch (refreshError) {
         refreshPromise = null;
-        tokenStorage.clear();
-        window.dispatchEvent(new CustomEvent("auth:logout"));
+        if (!isServerTrouble(refreshError)) {
+          tokenStorage.clear();
+          window.dispatchEvent(new CustomEvent("auth:logout"));
+        }
         return Promise.reject(refreshError);
       }
     }

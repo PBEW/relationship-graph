@@ -6,6 +6,7 @@ import { PersonFormDialog } from "@/components/admin/PersonFormDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { QueryError } from "@/components/common/QueryError";
 import { SearchBar } from "@/components/common/SearchBar";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { PersonRow } from "@/components/people/PersonRow";
 import { TypeBadge } from "@/components/relationships/TypeBadge";
 import { Button } from "@/components/ui/button";
@@ -31,9 +32,9 @@ function RowSkeletons({ count = 3 }: { count?: number }) {
 }
 
 /** A titled list on its own card, for the no-query view. */
-function ListCard({ title, children }: { title: string; children: React.ReactNode }) {
+function ListCard({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl bg-card p-4 shadow-soft">
+    <section className={cn("rounded-2xl bg-card p-4 shadow-soft", className)}>
       <h2 className="mb-2 px-2 text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -56,7 +57,7 @@ function Overview() {
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <ListCard title="เชื่อมกับคนอื่นมากที่สุด">
           {isLoading && <RowSkeletons />}
           <ul>
@@ -88,19 +89,19 @@ function Overview() {
             ))}
           </ul>
         </ListCard>
-      </div>
 
-      <ListCard title="ประเภทความสัมพันธ์">
-        {isLoading && <RowSkeletons />}
-        <ul className="flex flex-wrap gap-x-4 gap-y-2 px-2">
-          {data?.relationship_distribution.map((d) => (
-            <li key={d.name} className="flex max-w-full items-center gap-1.5">
-              <TypeBadge name={d.name} color={d.color} icon={d.icon} />
-              <span className="text-sm text-muted-foreground tabular-nums">{d.count}</span>
-            </li>
-          ))}
-        </ul>
-      </ListCard>
+        <ListCard title="ประเภทความสัมพันธ์" className="md:col-span-2 xl:col-span-1">
+          {isLoading && <RowSkeletons />}
+          <ul className="flex flex-wrap gap-x-4 gap-y-2 px-2">
+            {data?.relationship_distribution.map((d) => (
+              <li key={d.name} className="flex max-w-full items-center gap-1.5">
+                <TypeBadge name={d.name} color={d.color} icon={d.icon} />
+                <span className="text-sm text-muted-foreground tabular-nums">{d.count}</span>
+              </li>
+            ))}
+          </ul>
+        </ListCard>
+      </div>
     </div>
   );
 }
@@ -148,7 +149,7 @@ export function HomePage() {
   const databaseIsEmpty = stats?.total_people === 0;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 pt-8 md:p-6 md:pt-12">
+    <PageContainer className="pt-8 md:pt-12">
       <h1 className="text-3xl font-semibold text-balance md:text-4xl">วันนี้อยากรู้เรื่องใคร?</h1>
 
       {databaseIsEmpty ? (
@@ -230,6 +231,6 @@ export function HomePage() {
         defaultName={query}
         onCreated={(id) => navigate(`/people/${id}`)}
       />
-    </div>
+    </PageContainer>
   );
 }

@@ -16,6 +16,7 @@ import {
   type FitViewOptions,
   type Node,
   type NodeMouseHandler,
+  type Transform,
 } from "@xyflow/react";
 import { Share2, Users } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -32,12 +33,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGraph } from "@/hooks/useGraph";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { remScale, useRemScale } from "@/hooks/useRemScale";
 import {
   computeForceLayout,
   computeRadialLayout,
   computeRingLabels,
   edgeLabelT,
   mostConnectedPersonId,
+  ringFitFloor,
 } from "@/lib/graphLayout";
 import { readableTypeColor } from "@/lib/typeColor";
 import { cn } from "@/lib/utils";
@@ -48,12 +51,15 @@ const edgeTypes = { relationship: RelationshipEdge };
 
 /** Above this many people the whole graph is a hairball, so the page opens on one person's ring. */
 const START_FOCUSED_ABOVE = 30;
-/** Below this zoom, names at 14px would land on top of each other, so only hovered ones show. */
+/** Below this zoom, names in the whole graph would land on top of each other, so only hovered ones show. */
 const FAR_ZOOM = 0.35;
-/** On desktop a ring's fit stops here and a bigger ring pans; phones fit the whole ring and drop the words instead. */
-const FOCUS_MIN_ZOOM = 0.5;
-/** Below md the panel floats over the canvas and the ring is drawn tighter. */
-const PHONE_QUERY = "(max-width: 767.98px)";
+const MIN_ZOOM = 0.05;
+/** Phones get a tighter ring, and one held sideways a ring this much wider than tall. */
+const UPRIGHT_PHONE_QUERY = "(max-width: 767.98px)";
+const SIDEWAYS_PHONE_QUERY = "(max-height: 500px) and (min-aspect-ratio: 3/2)";
+const SIDEWAYS_STRETCH = 3.5;
+/** Someone who has moved the view keeps it until the canvas grows or shrinks by more than this. */
+const REFIT_CHANGE = 0.2;
 
 const MINIMAP_COLOR = (node: Node) =>
   node.data.focused ? "var(--primary)" : "var(--muted-foreground)";
@@ -84,19 +90,23 @@ function pairKey(a: string, b: string): string {
 }
 
 function GraphCanvas({ data }: { data: GraphData }) {
-  const { fitView } = useReactFlow();
+  const { fitView, getNodes } = useReactFlow();
   const store = useStoreApi();
   const { resolvedTheme } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
   const [hiddenTypeIds, setHiddenTypeIds] = useState<Set<string>>(new Set());
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
-  // Below md the panel starts as a slim bar so the ring is what people see
+  // Below lg the panel starts as a slim bar so the ring is what people see
   // first; pressing it or tapping someone expands it.
   const [panelExpanded, setPanelExpanded] = useState(false);
-  const isPhone = useMediaQuery(PHONE_QUERY);
+  const isSideways = useMediaQuery(SIDEWAYS_PHONE_QUERY);
+  const isPhone = useMediaQuery(UPRIGHT_PHONE_QUERY) || isSideways;
+  const ringStretch = isSideways ? SIDEWAYS_STRETCH : 1;
+  // The drawing is in px and grows with the screen by zooming, so every zoom
+  // below is compared after multiplying by this.
+  const scale = useRemScale();
   const canvasRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
 
   // The URL is the only record of who is focused, so back and sharing just
   // work: ?person=<id> is one person's ring, ?view=all is everyone on purpose,
@@ -182,8 +192,9 @@ function GraphCanvas({ data }: { data: GraphData }) {
   }, [data, hiddenTypeIds, focusedPersonId]);
 
   const positions = useMemo(
-    () => (focusedPersonId ? computeRadialLayout(focusedPersonId, neighborIds, isPhone) : forcePositions),
-    [focusedPersonId, neighborIds, forcePositions, isPhone],
+    () =>
+      focusedPersonId ? computeRadialLayout(focusedPersonId, neighborIds, isPhone, ringStretch) : forcePositions,
+    [focusedPersonId, neighborIds, forcePositions, isPhone, ringStretch],
   );
 
   // Hover belongs to the whole-graph view; a ring already shows its words.
@@ -235,8 +246,8 @@ function GraphCanvas({ data }: { data: GraphData }) {
         edge.source === focusedPersonId ? edge.target : edge.target === focusedPersonId ? edge.source : null;
       if (other) linkCounts.set(other, (linkCounts.get(other) ?? 0) + 1);
     }
-    return computeRingLabels(focusedPersonId, neighborIds, linkCounts, isPhone);
-  }, [focusedPersonId, neighborIds, visibleEdges, isPhone]);
+    return computeRingLabels(focusedPersonId, neighborIds, linkCounts, isPhone, ringStretch);
+  }, [focusedPersonId, neighborIds, visibleEdges, isPhone, ringStretch]);
 
   const computedEdges: RelationshipEdgeType[] = useMemo(() => {
     const seenPerPair = new Map<string, number>();
@@ -276,7 +287,7 @@ function GraphCanvas({ data }: { data: GraphData }) {
   // must be replaced then, because a ring only spaces itself correctly as a
   // whole. Otherwise merge, to keep whatever the user has dragged.
   const layoutKey = focusedPersonId
-    ? `${isPhone ? "compact" : "wide"}:${focusedPersonId}:${[...neighborIds].sort().join(",")}`
+    ? `${isPhone ? "compact" : "wide"}:${ringStretch}:${focusedPersonId}:${[...neighborIds].sort().join(",")}`
     : "__all__";
   const layoutKeyRef = useRef(layoutKey);
 
@@ -304,14 +315,14 @@ function GraphCanvas({ data }: { data: GraphData }) {
   // once that would make them collide. Written straight to the DOM because the
   // zoom changes every frame and no React state depends on it.
   const wordsMinZoom = ringLabels?.wordsMinZoom ?? 0;
-  const namesMinZoom = Math.max(FAR_ZOOM, ringLabels?.namesMinZoom ?? 0);
+  const namesMinZoom = ringLabels?.namesMinZoom ?? FAR_ZOOM;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const apply = (zoom: number) => {
-      canvas.style.setProperty("--graph-label-scale", String(Math.max(1, 1 / zoom)));
-      canvas.dataset.zoom = zoom < namesMinZoom ? "far" : "near";
-      canvas.dataset.words = zoom < wordsMinZoom ? "hidden" : "shown";
+      canvas.style.setProperty("--graph-label-scale", String(Math.max(1, scale / zoom)));
+      canvas.dataset.zoom = zoom < namesMinZoom * scale ? "far" : "near";
+      canvas.dataset.words = zoom < wordsMinZoom * scale ? "hidden" : "shown";
     };
     let lastZoom = store.getState().transform[2];
     apply(lastZoom);
@@ -322,35 +333,51 @@ function GraphCanvas({ data }: { data: GraphData }) {
         apply(zoom);
       }
     });
-  }, [store, wordsMinZoom, namesMinZoom]);
+  }, [store, wordsMinZoom, namesMinZoom, scale]);
 
   const fitOptions = useCallback((): FitViewOptions => {
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300;
-    if (!isPhone) {
-      return {
-        maxZoom: 1.1,
-        minZoom: focusedPersonId ? FOCUS_MIN_ZOOM : 0.1,
-        padding: { top: "8%", left: "6%", right: "6%", bottom: "8%" },
-        duration,
-      };
-    }
-    // The whole ring must show on a phone, so there's no floor beyond React
-    // Flow's own; leave the floating buttons above and the panel below clear.
-    const covered = panelRef.current?.offsetHeight ?? 0;
+    // On an upright phone the ring reaches the floating buttons, so it starts
+    // below them; the bottom leaves room for a name, which sticks out of its node.
+    const phoneTop = isSideways ? 12 : panelExpanded ? 60 : 112;
+    const phoneBottom = 24;
+    const { width, height } = store.getState();
+    // Read here, not from state, so that resizing alone doesn't count as a new fit.
+    const k = remScale();
+    const floor = ringFitFloor(
+      getNodes().map((node) => node.position),
+      Math.max(wordsMinZoom, namesMinZoom),
+      width / k,
+      (height - (isPhone ? phoneTop + phoneBottom : 0)) / k,
+    );
     return {
-      maxZoom: 1.1,
-      minZoom: 0.1,
-      padding: { top: panelExpanded ? "60px" : "112px", left: "4%", right: "4%", bottom: `${covered + 16}px` },
+      maxZoom: 1.1 * k,
+      minZoom: Math.max(MIN_ZOOM, floor * k),
+      padding: {
+        top: isPhone ? `${phoneTop}px` : "8%",
+        left: "6%",
+        right: "6%",
+        bottom: isPhone ? `${phoneBottom}px` : "8%",
+      },
       duration,
     };
-  }, [focusedPersonId, isPhone, panelExpanded]);
+  }, [store, getNodes, wordsMinZoom, namesMinZoom, isPhone, isSideways, panelExpanded]);
 
   const fitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The canvas size and the view of the last fit; no view while it is still moving there. */
+  const lastFit = useRef<{ width: number; height: number; transform: Transform | null } | null>(null);
   const scheduleFit = useCallback(() => {
     clearTimeout(fitTimer.current);
     // Gather a layout change and the panel resize it causes into one fit.
-    fitTimer.current = setTimeout(() => void fitView(fitOptions()), 80);
-  }, [fitView, fitOptions]);
+    fitTimer.current = setTimeout(() => {
+      const { width, height } = store.getState();
+      const fit = { width, height, transform: null as Transform | null };
+      lastFit.current = fit;
+      void fitView(fitOptions()).then(() => {
+        fit.transform = store.getState().transform;
+      });
+    }, 80);
+  }, [store, fitView, fitOptions]);
 
   // Re-frame whenever the layout changes, including first mount. React Flow
   // holds a queued fitView until any newly added nodes have been measured.
@@ -359,14 +386,20 @@ function GraphCanvas({ data }: { data: GraphData }) {
     return () => clearTimeout(fitTimer.current);
   }, [layoutKey, scheduleFit]);
 
-  // ...and whenever the space for it changes: a window resize, or the panel
-  // opening, closing or changing height.
+  // ...and whenever the space for it changes: a window resize, a rotation, or
+  // the panel opening, closing or changing height. A view the user has moved
+  // only gives way to a big change.
   useEffect(() => {
-    const observer = new ResizeObserver(scheduleFit);
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      const fit = lastFit.current;
+      const moved = !!fit?.transform && fit.transform !== store.getState().transform;
+      const changed = (now: number, before: number) => Math.abs(now - before) > before * REFIT_CHANGE;
+      if (moved && !changed(contentRect.width, fit.width) && !changed(contentRect.height, fit.height)) return;
+      scheduleFit();
+    });
     if (canvasRef.current) observer.observe(canvasRef.current);
-    if (panelRef.current) observer.observe(panelRef.current);
     return () => observer.disconnect();
-  }, [scheduleFit]);
+  }, [store, scheduleFit]);
 
   const selectPerson = useCallback(
     (personId: string) => {
@@ -419,8 +452,8 @@ function GraphCanvas({ data }: { data: GraphData }) {
   const targetNode = selectedEdge ? (data.nodes.find((n) => n.id === selectedEdge.target) ?? null) : null;
 
   return (
-    <div className="relative flex h-full w-full overflow-hidden">
-      <div ref={canvasRef} className="group/graph relative h-full min-w-0 flex-1">
+    <div className="flex h-full w-full overflow-hidden max-lg:flex-col">
+      <div ref={canvasRef} className="group/graph relative min-h-0 min-w-0 flex-1">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -438,17 +471,24 @@ function GraphCanvas({ data }: { data: GraphData }) {
           nodesConnectable={false}
           deleteKeyCode={null}
           fitView
-          fitViewOptions={{ padding: 0.12, maxZoom: 1.1 }}
-          minZoom={0.1}
-          maxZoom={2}
+          fitViewOptions={{ padding: 0.12, maxZoom: 1.1 * scale }}
+          minZoom={MIN_ZOOM}
+          maxZoom={2 * scale}
           proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--border)" />
-          {/* Its built-in fit can't see the mobile panel, so ours follows and corrects it. */}
+          {/* Its built-in fit knows nothing of the words or the floating buttons, so ours follows and corrects it. */}
           <Controls position="top-right" showInteractive={false} onFitView={scheduleFit} />
           {/* A ring already fits the screen, and there the map would cover one of its people. */}
-          {!focusedPersonId && (
-            <MiniMap pannable zoomable nodeColor={MINIMAP_COLOR} nodeStrokeWidth={0} className="max-md:hidden!" />
+          {!focusedPersonId && !isPhone && (
+            <MiniMap
+              pannable
+              zoomable
+              nodeColor={MINIMAP_COLOR}
+              nodeStrokeWidth={0}
+              // React Flow reads the map's size from here, in px.
+              style={{ width: 200 * scale, height: 150 * scale }}
+            />
           )}
           <Panel position="top-left" className="m-3! max-w-[70%]">
             {focusedPersonId ? (
@@ -460,7 +500,7 @@ function GraphCanvas({ data }: { data: GraphData }) {
               <p
                 className={cn(
                   "rounded-full bg-card px-3 py-0.5 text-xs shadow-soft tabular-nums",
-                  panelExpanded && "max-md:hidden",
+                  panelExpanded && isPhone && "hidden",
                 )}
               >
                 แสดง {visibleNodeIds.size} จาก {data.nodes.length} คน · {visibleEdges.length} ความสัมพันธ์
@@ -471,7 +511,6 @@ function GraphCanvas({ data }: { data: GraphData }) {
       </div>
 
       <GraphPanel
-        ref={panelRef}
         people={data.nodes}
         focusedPersonId={focusedPersonId}
         focusedName={focusedPerson?.display_name ?? null}
