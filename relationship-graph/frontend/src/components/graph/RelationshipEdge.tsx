@@ -8,6 +8,7 @@ export interface RelationshipEdgeData extends Record<string, unknown> {
   label: string;
   /** Already passed through readableTypeColor. */
   color: string;
+  icon: string;
   status: "active" | "ended";
   dimmed: boolean;
   /** A line in the focused person's ring, or one of the hovered person's: draw it strongly and print its words. */
@@ -36,7 +37,7 @@ export function RelationshipEdge({
   selected,
 }: EdgeProps<RelationshipEdgeType>) {
   if (!data) return null;
-  const { label, color, status, dimmed, emphasized, faint, parallelIndex, labelT, onSelect } = data;
+  const { label, color, icon, status, dimmed, emphasized, faint, parallelIndex, labelT, onSelect } = data;
 
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
@@ -105,7 +106,7 @@ export function RelationshipEdge({
                 dimmed && "opacity-15",
               )}
             >
-              <TypeBadge name={label} color={color} className="bg-card shadow-soft" />
+              <TypeBadge name={label} color={color} icon={icon} className="bg-card shadow-soft" />
             </button>
           </div>
         </EdgeLabelRenderer>

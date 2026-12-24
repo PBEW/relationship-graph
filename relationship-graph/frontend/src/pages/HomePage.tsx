@@ -17,6 +17,8 @@ import { formatDate } from "@/lib/formatDate";
 import { cn } from "@/lib/utils";
 
 const SEARCH_RESULT_LIMIT = 8;
+/** Enough to glance at; the people page has everyone. */
+const OVERVIEW_LIMIT = 5;
 
 function RowSkeletons({ count = 3 }: { count?: number }) {
   return (
@@ -58,7 +60,7 @@ function Overview() {
         <ListCard title="เชื่อมกับคนอื่นมากที่สุด">
           {isLoading && <RowSkeletons />}
           <ul>
-            {data?.most_connected.map((p) => (
+            {data?.most_connected.slice(0, OVERVIEW_LIMIT).map((p) => (
               <li key={p.person_id}>
                 <PersonRow
                   to={`/people/${p.person_id}`}
@@ -74,7 +76,7 @@ function Overview() {
         <ListCard title="เพิ่งเพิ่มเข้ามา">
           {isLoading && <RowSkeletons />}
           <ul>
-            {data?.recently_added.map((p) => (
+            {data?.recently_added.slice(0, OVERVIEW_LIMIT).map((p) => (
               <li key={p.person_id}>
                 <PersonRow
                   to={`/people/${p.person_id}`}
@@ -90,11 +92,11 @@ function Overview() {
 
       <ListCard title="ประเภทความสัมพันธ์">
         {isLoading && <RowSkeletons />}
-        <ul className="divide-y">
+        <ul className="flex flex-wrap gap-x-4 gap-y-2 px-2">
           {data?.relationship_distribution.map((d) => (
-            <li key={d.name} className="flex items-center justify-between gap-3 px-2 py-2.5">
-              <TypeBadge name={d.name} color={d.color} />
-              <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{d.count}</span>
+            <li key={d.name} className="flex max-w-full items-center gap-1.5">
+              <TypeBadge name={d.name} color={d.color} icon={d.icon} />
+              <span className="text-sm text-muted-foreground tabular-nums">{d.count}</span>
             </li>
           ))}
         </ul>
@@ -221,7 +223,13 @@ export function HomePage() {
         </>
       )}
 
-      <PersonFormDialog open={addOpen} onOpenChange={setAddOpen} person={null} defaultName={query} />
+      <PersonFormDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        person={null}
+        defaultName={query}
+        onCreated={(id) => navigate(`/people/${id}`)}
+      />
     </div>
   );
 }

@@ -75,7 +75,6 @@ export function AdminRelationshipTypesSection() {
             <TableHeader>
               <TableRow>
                 <TableHead>ชื่อและสี</TableHead>
-                <TableHead className="hidden sm:table-cell">ไอคอน</TableHead>
                 <TableHead className="hidden md:table-cell">คำอธิบาย</TableHead>
                 <TableHead className="text-right">การจัดการ</TableHead>
               </TableRow>
@@ -84,9 +83,8 @@ export function AdminRelationshipTypesSection() {
               {types.map((rt) => (
                 <TableRow key={rt.id}>
                   <TableCell className="whitespace-normal">
-                    <TypeBadge name={rt.name} color={rt.color} />
+                    <TypeBadge name={rt.name} color={rt.color} icon={rt.icon} />
                   </TableCell>
-                  <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">{rt.icon}</TableCell>
                   <TableCell className="hidden max-w-xs truncate text-sm text-muted-foreground md:table-cell">
                     {rt.description ?? "-"}
                   </TableCell>

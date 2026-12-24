@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 
-import { PersonHandles } from "@/components/people/PersonDetails";
 import { PersonAvatar } from "@/components/people/PersonAvatar";
 import type { Person } from "@/types";
 
@@ -18,7 +17,13 @@ export function PersonCard({ person }: { person: Person }) {
             <div className="truncate text-sm text-muted-foreground">"{person.nickname}"</div>
           )}
         </div>
-        <PersonHandles person={person} />
+        {person.relationship_count !== undefined && (
+          <div className="text-sm text-muted-foreground tabular-nums">
+            {person.relationship_count > 0
+              ? `${person.relationship_count} ความสัมพันธ์`
+              : "ยังไม่มีความสัมพันธ์"}
+          </div>
+        )}
       </div>
     </Link>
   );

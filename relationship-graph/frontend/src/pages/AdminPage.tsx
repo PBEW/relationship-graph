@@ -1,4 +1,5 @@
 import { HeartHandshake, History, Tag, UserCog, UsersRound, type LucideIcon } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import { PageHeader } from "@/components/common/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,7 +39,7 @@ const SECTIONS: AdminSection[] = [
     value: "types",
     icon: Tag,
     name: "ประเภทความสัมพันธ์",
-    purpose: "ตั้งชื่อและสีของเส้น",
+    purpose: "ตั้งชื่อ สี และไอคอน",
     content: <AdminRelationshipTypesSection />,
   },
   {
@@ -62,12 +63,21 @@ const SECTIONS: AdminSection[] = [
 export function AdminPage() {
   const { isSuperAdmin } = useAuth();
   const sections = SECTIONS.filter((section) => isSuperAdmin || !section.superAdminOnly);
+  // The section lives in the URL so refresh and back keep the place; a name
+  // this account can't open falls back to people.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get("tab");
+  const tab = sections.find((section) => section.value === requested)?.value ?? "people";
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
       <PageHeader title="จัดการข้อมูล" description="เพิ่ม แก้ไข และดูแลข้อมูลของกลุ่ม" />
 
-      <Tabs defaultValue="people" className="gap-6">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setSearchParams({ tab: value }, { replace: true })}
+        className="gap-6"
+      >
         {/* Radix tabs keep the semantics and arrow keys; they just look like a
             set of cards saying what each one is for. */}
         <TabsList

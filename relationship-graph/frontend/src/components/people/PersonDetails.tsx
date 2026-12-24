@@ -6,7 +6,7 @@ import { GENDER_LABELS } from "@/lib/genderLabels";
 import type { Person } from "@/types";
 
 /** The accounts a person is known by, each on its own chip. */
-export function PersonHandles({ person }: { person: Person }) {
+function PersonHandles({ person }: { person: Person }) {
   const handles = [
     ["VRChat", person.vrchat_name],
     ["Discord", person.discord],

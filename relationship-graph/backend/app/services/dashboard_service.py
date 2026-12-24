@@ -18,6 +18,7 @@ class DashboardService:
             db.session.query(
                 RelationshipType.name,
                 RelationshipType.color,
+                RelationshipType.icon,
                 func.count(Relationship.id),
             )
             .outerjoin(Relationship, Relationship.relationship_type_id == RelationshipType.id)
@@ -30,8 +31,8 @@ class DashboardService:
             "total_people": self.person_repo.count(),
             "total_relationships": self.relationship_repo.count(),
             "relationship_distribution": [
-                {"name": name, "color": color, "count": count}
-                for name, color, count in distribution_rows
+                {"name": name, "color": color, "icon": icon, "count": count}
+                for name, color, icon, count in distribution_rows
             ],
             "most_connected": [
                 {

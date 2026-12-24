@@ -51,7 +51,12 @@ export function RelationshipDetailDialog({
           <>
             <DialogHeader>
               <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
-                <TypeBadge name={edge.relationship_type.name} color={edge.relationship_type.color} className="text-sm" />
+                <TypeBadge
+                  name={edge.relationship_type.name}
+                  color={edge.relationship_type.color}
+                  icon={edge.relationship_type.icon}
+                  className="text-sm"
+                />
                 <Badge variant="outline">{STATUS_LABELS[edge.status]}</Badge>
               </DialogTitle>
               <DialogDescription>

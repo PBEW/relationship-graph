@@ -68,7 +68,7 @@ function ExploreControls({ people, hiddenTypeIds, onToggleType, onSelectPerson }
           {types?.map((type) => (
             <li key={type.id}>
               <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-1 transition-colors duration-200 hover:bg-muted">
-                <TypeBadge name={type.name} color={type.color} />
+                <TypeBadge name={type.name} color={type.color} icon={type.icon} />
                 <Switch checked={!hiddenTypeIds.has(type.id)} onCheckedChange={() => onToggleType(type.id)} />
               </label>
             </li>

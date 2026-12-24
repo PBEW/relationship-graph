@@ -53,7 +53,7 @@ function renderList(relationships: Relationship[], onSelectPerson?: (id: string)
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <RelationshipList personId="me" relationships={relationships} onSelectPerson={onSelectPerson} />
+        <RelationshipList person={me} relationships={relationships} onSelectPerson={onSelectPerson} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

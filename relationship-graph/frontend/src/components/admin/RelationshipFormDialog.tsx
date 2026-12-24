@@ -1,11 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { getApiErrorMessage } from "@/api/client";
 import { PersonCombobox } from "@/components/admin/PersonCombobox";
+import { ChoiceChips } from "@/components/common/ChoiceChips";
+import { TypeBadge } from "@/components/relationships/TypeBadge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,7 +26,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useRelationshipTypes } from "@/hooks/useRelationshipTypes";
 import {
@@ -32,8 +33,9 @@ import {
   useUpdateRelationship,
 } from "@/hooks/useRelationshipMutations";
 import { STATUS_LABELS } from "@/lib/relationshipLabels";
-import { readableTypeColor } from "@/lib/typeColor";
 import type { Relationship } from "@/types";
+
+const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, content]) => ({ value, content }));
 
 const relationshipFormSchema = z
   .object({
@@ -50,7 +52,9 @@ const relationshipFormSchema = z
     path: ["person_b_id"],
   })
   .refine(
-    (data) => !data.start_date || !data.end_date || data.end_date >= data.start_date,
+    // The end date is only shown, and only sent, once the relationship has ended.
+    (data) =>
+      data.status !== "ended" || !data.start_date || !data.end_date || data.end_date >= data.start_date,
     { message: "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น", path: ["end_date"] },
   );
 
@@ -72,19 +76,21 @@ interface RelationshipFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   relationship: Relationship | null;
-  defaultPersonId?: string;
+  /** Whose profile or panel this was opened from, so only the other side is asked. */
+  person?: { id: string; display_name: string };
 }
 
 export function RelationshipFormDialog({
   open,
   onOpenChange,
   relationship,
-  defaultPersonId,
+  person,
 }: RelationshipFormDialogProps) {
   const isEditing = !!relationship;
   const { data: types } = useRelationshipTypes();
   const createRelationship = useCreateRelationship();
   const updateRelationship = useUpdateRelationship();
+  const formRef = useRef<HTMLFormElement>(null);
 
   const form = useForm<RelationshipFormValues>({
     resolver: zodResolver(relationshipFormSchema),
@@ -94,11 +100,11 @@ export function RelationshipFormDialog({
   useEffect(() => {
     if (open) {
       const initial = toFormValues(relationship);
-      if (!relationship && defaultPersonId) initial.person_a_id = defaultPersonId;
+      if (!relationship && person) initial.person_a_id = person.id;
       form.reset(initial);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, relationship, defaultPersonId]);
+  }, [open, relationship, person?.id]);
 
   const isSubmitting = createRelationship.isPending || updateRelationship.isPending;
 
@@ -107,7 +113,8 @@ export function RelationshipFormDialog({
       const payload = {
         ...values,
         start_date: values.start_date || null,
-        end_date: values.end_date || null,
+        // An ongoing relationship never carries an end date, even one typed before switching back.
+        end_date: (values.status === "ended" && values.end_date) || null,
         note: values.note || null,
       };
       if (isEditing) {
@@ -122,97 +129,109 @@ export function RelationshipFormDialog({
     }
   };
 
+  // Pickers and chips give react-hook-form nothing to focus, and on a phone the
+  // first message can be scrolled out of view.
+  const showFirstError = () => {
+    requestAnimationFrame(() =>
+      formRef.current?.querySelector('[data-slot="form-message"]')?.scrollIntoView?.({ block: "center" }),
+    );
+  };
+
   const personA = form.watch("person_a_id");
   const personB = form.watch("person_b_id");
+  const status = form.watch("status");
+
+  // The side still to be asked. Stored sides are never swapped: the person we
+  // came from stays wherever the record has them.
+  const otherSide = person && relationship?.person_b_id === person.id ? "person_a_id" : "person_b_id";
+
+  const personField = (name: "person_a_id" | "person_b_id", label: string) => (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <PersonCombobox
+            aria-label={label}
+            value={field.value}
+            onChange={field.onChange}
+            excludeId={name === "person_a_id" ? personB : personA}
+          />
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "แก้ไขความสัมพันธ์" : "เพิ่มความสัมพันธ์"}</DialogTitle>
+          <DialogTitle className="wrap-anywhere">
+            {isEditing ? "แก้ไขความสัมพันธ์" : "เพิ่มความสัมพันธ์"}
+            {person && `ของ ${person.display_name}`}
+          </DialogTitle>
           <DialogDescription>
             {isEditing ? "แก้ไขความสัมพันธ์นี้" : "เชื่อมความสัมพันธ์ระหว่างคนสองคน"}
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="person_a_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>คนที่ 1</FormLabel>
-                    <PersonCombobox value={field.value} onChange={field.onChange} excludeId={personB} />
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="person_b_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>คนที่ 2</FormLabel>
-                    <PersonCombobox value={field.value} onChange={field.onChange} excludeId={personA} />
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+          <form ref={formRef} onSubmit={form.handleSubmit(onSubmit, showFirstError)} className="space-y-4">
+            {person ? (
+              personField(otherSide, "กับใคร")
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {personField("person_a_id", "คนแรก")}
+                {personField("person_b_id", "กับใคร")}
+              </div>
+            )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="relationship_type_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>ประเภท</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="เลือก..." />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {types?.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>
-                            <span
-                              className="mr-1 inline-block size-2.5 rounded-full"
-                              style={{ backgroundColor: readableTypeColor(t.color) }}
-                            />
-                            {t.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>สถานะ</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="active">{STATUS_LABELS.active}</SelectItem>
-                        <SelectItem value="ended">{STATUS_LABELS.ended}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={form.control}
+              name="relationship_type_id"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>เป็นอะไรกัน</FormLabel>
+                  <FormControl>
+                    <ChoiceChips
+                      label="เป็นอะไรกัน"
+                      name={field.name}
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={(types ?? []).map((t) => ({
+                        value: t.id,
+                        content: (
+                          <TypeBadge name={t.name} color={t.color} icon={t.icon} className="bg-transparent p-0 text-sm" />
+                        ),
+                      }))}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>ตอนนี้เป็นยังไง</FormLabel>
+                  <FormControl>
+                    <ChoiceChips
+                      label="ตอนนี้เป็นยังไง"
+                      name={field.name}
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={STATUS_OPTIONS}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
@@ -220,7 +239,7 @@ export function RelationshipFormDialog({
                 name="start_date"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>วันที่เริ่ม</FormLabel>
+                    <FormLabel>ตั้งแต่เมื่อไหร่ (ไม่บังคับ)</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>
@@ -228,19 +247,21 @@ export function RelationshipFormDialog({
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="end_date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>วันที่สิ้นสุด</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {status === "ended" && (
+                <FormField
+                  control={form.control}
+                  name="end_date"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>จบเมื่อไหร่ (ไม่บังคับ)</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
             </div>
 
             <FormField
@@ -248,7 +269,7 @@ export function RelationshipFormDialog({
               name="note"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>บันทึกเพิ่มเติม</FormLabel>
+                  <FormLabel>บันทึกเพิ่มเติม (ไม่บังคับ)</FormLabel>
                   <FormControl>
                     <Textarea rows={2} {...field} />
                   </FormControl>

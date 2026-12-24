@@ -56,9 +56,9 @@ export function computeForceLayout(
   return positions;
 }
 
-const MIN_RING_RADIUS = 300;
+const MIN_RING_RADIUS = 340;
 /** Enough that a ring's words show at its desktop fit zoom, even on a small laptop (see the tests). */
-const RING_RADIUS_PER_NEIGHBOR = 56;
+const RING_RADIUS_PER_NEIGHBOR = 62;
 // Phones fit the ring to a narrow width, so it is drawn tighter there to keep
 // avatars big enough to tap; the words give way instead (see computeRingLabels).
 const COMPACT_MIN_RING_RADIUS = 200;
@@ -113,22 +113,25 @@ export function computeRadialLayout(
 
 /** Lines stop this far from a node's centre: just outside the avatar, instead of running under the face. */
 export const EDGE_TRIM = 34;
-/** Perpendicular offset per extra link between the same two people. */
-export const PARALLEL_SPREAD = 80;
+/** Perpendicular offset per extra link between the same two people: the bend leaves room for both links' words. */
+export const PARALLEL_SPREAD = 160;
 
 /** Side and size of the bend for the nth link between a pair: 0, +1, -1, +2, -2 … */
 export function parallelBendStep(parallelIndex: number): number {
   return Math.ceil(parallelIndex / 2) * (parallelIndex % 2 === 0 ? -1 : 1);
 }
 
-/** The words printed on a line, in px on screen (a long type name such as "เคยเป็นแฟนกัน"). */
-const LABEL_SIZE = { width: 120, height: 32 };
+/** The words printed on a line, in px on screen (the type's icon and a long name such as "เคยเป็นแฟนกัน"). */
+const LABEL_SIZE = { width: 130, height: 32 };
 /** A node's name: its top edge below the avatar's centre, and its largest size, in px on screen. */
 const NAME_BOX = { top: 32, width: 112, height: 24 };
 /** How far the words may be counter-scaled while still fitting, tried largest first. */
-const LABEL_SCALES = [5, 4, 3, 2.5, 2, 1.75, 1.5, 1.25, 1];
+const LABEL_SCALES = [5, 4, 3, 2.5, 2.25, 2, 1.9, 1.75, 1.6, 1.5, 1.4, 1.25, 1];
 /** Preferred first; well clear of both avatars' names at each end. */
-const LABEL_T_CANDIDATES = [0.46, 0.66, 0.34, 0.56, 0.76, 0.26, 0.82, 0.4, 0.6, 0.7, 0.3, 0.5, 0.72, 0.22];
+const LABEL_T_CANDIDATES = [
+  0.46, 0.66, 0.34, 0.56, 0.76, 0.26, 0.82, 0.4, 0.6, 0.7, 0.3, 0.5, 0.72, 0.22, 0.86, 0.63, 0.37, 0.43, 0.53, 0.79,
+  0.18, 0.9,
+];
 
 interface Box {
   x: number;
@@ -194,6 +197,11 @@ export function computeRingLabels(
   const chord = count > 1 ? 2 * radius * Math.sin(Math.PI / count) : Infinity;
   const namesMinZoom = NAME_BOX.width / chord;
 
+  // Neighbours with several links are the hardest to fit, so they choose first.
+  const placingOrder = [...neighborIds.entries()].sort(
+    ([, a], [, b]) => (linkCounts.get(b) ?? 1) - (linkCounts.get(a) ?? 1),
+  );
+
   const attempt = (scale: number): Map<string, number[]> | null => {
     const nameAt = (x: number, y: number): Box => ({
       x,
@@ -210,7 +218,7 @@ export function computeRingLabels(
     ];
     const ts = new Map<string, number[]>();
 
-    for (const [index, neighborId] of neighborIds.entries()) {
+    for (const [index, neighborId] of placingOrder) {
       const neighborTs: number[] = [];
       for (let parallelIndex = 0; parallelIndex < (linkCounts.get(neighborId) ?? 1); parallelIndex++) {
         const box = LABEL_T_CANDIDATES.map((t) => ({

@@ -135,7 +135,7 @@ All copy is Thai, set in Anuphan, with warm light and dark themes. Every page re
 
 ## Testing
 
-**Backend** (pytest, 80 tests — auth, activity log, users, avatars, people, relationships, relationship types, dashboard, graph):
+**Backend** (pytest, 81 tests — auth, activity log, users, avatars, people, relationships, relationship types, dashboard, graph):
 
 ```bash
 cd backend

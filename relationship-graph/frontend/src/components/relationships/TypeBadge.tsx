@@ -1,17 +1,23 @@
-import { readableTypeColor } from "@/lib/typeColor";
+import { RELATIONSHIP_ICONS } from "@/lib/relationshipIcons";
+import { iconColorOn, readableTypeColor } from "@/lib/typeColor";
 import { cn } from "@/lib/utils";
 
 interface TypeBadgeProps {
   name: string;
   color: string;
+  /** The type's icon name; without a known one the badge shows a plain dot. */
+  icon?: string;
   className?: string;
 }
 
 /**
- * A relationship type's name beside its coloured dot. The colour stays on the
- * dot because yellow and cyan fail contrast as text.
+ * A relationship type's name beside its coloured icon or dot. The colour stays
+ * off the text because yellow and cyan fail contrast as text.
  */
-export function TypeBadge({ name, color, className }: TypeBadgeProps) {
+export function TypeBadge({ name, color, icon, className }: TypeBadgeProps) {
+  const Icon = icon ? RELATIONSHIP_ICONS.get(icon)?.Icon : undefined;
+  const fill = readableTypeColor(color);
+
   return (
     <span
       className={cn(
@@ -20,11 +26,17 @@ export function TypeBadge({ name, color, className }: TypeBadgeProps) {
       )}
     >
       {/* Runtime colour from the database, the one thing classes can't express. */}
-      <span
-        aria-hidden
-        className="size-2.5 shrink-0 rounded-full"
-        style={{ backgroundColor: readableTypeColor(color) }}
-      />
+      {Icon ? (
+        <span
+          aria-hidden
+          className="flex size-5 shrink-0 items-center justify-center rounded-full"
+          style={{ backgroundColor: fill, color: iconColorOn(color) }}
+        >
+          <Icon className="size-3" />
+        </span>
+      ) : (
+        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: fill }} />
+      )}
       <span className="truncate">{name}</span>
     </span>
   );

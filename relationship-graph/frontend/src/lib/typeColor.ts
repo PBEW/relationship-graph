@@ -17,3 +17,15 @@ export function readableTypeColor(color: string): string {
   const value = luminance(color);
   return value !== null && value < 0.05 ? "var(--foreground)" : color;
 }
+
+/**
+ * The icon colour on a token filled with readableTypeColor(color). Works for a
+ * colour already passed through it, too.
+ */
+export function iconColorOn(color: string): string {
+  const fill = readableTypeColor(color);
+  if (fill === "var(--foreground)") return "var(--background)";
+  const value = luminance(fill);
+  // Above this luminance, white drops under 3:1.
+  return value !== null && value > 0.3 ? "#2B241F" : "#FFFFFF";
+}

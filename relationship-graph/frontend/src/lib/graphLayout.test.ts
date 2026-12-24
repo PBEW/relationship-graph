@@ -117,14 +117,14 @@ describe('edgeLabelT', () => {
 });
 
 describe('computeRingLabels', () => {
-  // The words are 120x32 on screen however far the view zooms out, so in graph
+  // The words are 130x32 on screen however far the view zooms out, so in graph
   // units they grow by 1/zoom; the page only shows them at wordsMinZoom or above.
-  const LABEL = { width: 120, height: 32 };
-  // A small laptop's canvas has about 550px of height to fit the ring into, and
-  // the fit never goes below 0.5 or above 1.1 on desktop.
-  const desktopFitZoom = (count: number) => {
+  const LABEL = { width: 130, height: 32 };
+  // A small laptop's canvas has about 550px of height to fit the ring into (a
+  // 1280x800 screen about 618), and the fit never goes below 0.5 or above 1.1 on desktop.
+  const desktopFitZoom = (count: number, height = 550) => {
     const radius = Math.hypot(computeRadialLayout('c', Array.from({ length: count }, (_, i) => `n${i}`)).get('n0')!.x, computeRadialLayout('c', Array.from({ length: count }, (_, i) => `n${i}`)).get('n0')!.y);
-    return Math.min(1.1, Math.max(0.5, 550 / (2 * radius + 170)));
+    return Math.min(1.1, Math.max(0.5, height / (2 * radius + 170)));
   };
 
   function ring(count: number, linksEach: number, compact: boolean) {
@@ -158,6 +158,22 @@ describe('computeRingLabels', () => {
       expectNoOverlap(count, 1, false);
     },
   );
+
+  it('still shows the words when any one neighbour has two links, on a 1280x800 screen', () => {
+    const hidden: string[] = [];
+    for (let count = 2; count <= 16; count++) {
+      const ids = Array.from({ length: count }, (_, i) => `n${i}`);
+      for (const doubled of ids) {
+        const links = new Map(ids.map((id) => [id, id === doubled ? 2 : 1]));
+        for (const center of ['a', 'z']) {
+          const { wordsMinZoom } = computeRingLabels(center, ids, links, false);
+          if (wordsMinZoom > desktopFitZoom(count, 618)) hidden.push(`${count} people, ${doubled} doubled`);
+        }
+      }
+    }
+    // One of the 270 cases still needs a small zoom in; more than that is a regression.
+    expect(hidden.length).toBeLessThanOrEqual(1);
+  });
 
   it.each([1, 3, 6, 10, 16])('keeps two links per neighbour apart too (%i neighbours)', (count) => {
     expectNoOverlap(count, 2, false);

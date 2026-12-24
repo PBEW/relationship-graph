@@ -34,8 +34,9 @@ class PersonRepository(BaseRepository[Person]):
 
         return q.order_by(Person.display_name.asc())
 
-    def most_connected(self, limit: int = 10):
-        """People ranked by total relationship count (either side)."""
+    @staticmethod
+    def _relationship_totals():
+        """Subquery of (person_id, total): relationships per person, on either side."""
         counts = (
             db.session.query(
                 Relationship.person_a_id.label("person_id"), func.count().label("cnt")
@@ -48,13 +49,27 @@ class PersonRepository(BaseRepository[Person]):
             )
             .subquery()
         )
-        totals = (
+        return (
             db.session.query(
                 counts.c.person_id, func.sum(counts.c.cnt).label("total")
             )
             .group_by(counts.c.person_id)
             .subquery()
         )
+
+    def relationship_counts(self, person_ids) -> dict:
+        """{person_id: total} for the given people, in one query. No relationships, no key."""
+        totals = self._relationship_totals()
+        rows = (
+            db.session.query(totals.c.person_id, totals.c.total)
+            .filter(totals.c.person_id.in_(person_ids))
+            .all()
+        )
+        return {person_id: int(total) for person_id, total in rows}
+
+    def most_connected(self, limit: int = 10):
+        """People ranked by total relationship count (either side)."""
+        totals = self._relationship_totals()
         rows = (
             db.session.query(Person, totals.c.total)
             .join(totals, Person.id == totals.c.person_id)

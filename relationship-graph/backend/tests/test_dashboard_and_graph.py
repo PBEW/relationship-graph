@@ -13,7 +13,12 @@ def test_dashboard_stats_shape_and_counts(
     body = response.get_json()
     assert body["total_people"] == 2
     assert body["total_relationships"] == 1
-    assert any(d["name"] == relationship_type.name and d["count"] == 1 for d in body["relationship_distribution"])
+    assert {
+        "name": relationship_type.name,
+        "color": relationship_type.color,
+        "icon": relationship_type.icon,
+        "count": 1,
+    } in body["relationship_distribution"]
     assert len(body["most_connected"]) == 2
     assert len(body["recently_added"]) == 2
 

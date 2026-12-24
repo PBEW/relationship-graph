@@ -70,16 +70,16 @@ export function PersonProfilePage() {
             <PersonDetails person={person} />
           </div>
           <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:col-start-2">
-              <Button variant="outline" onClick={() => setEditOpen(true)}>
-                <Pencil className="size-4" />
-                แก้ไขข้อมูล
-              </Button>
-              <Button asChild>
-                <Link to={`/graph?person=${person.id}`}>
-                  <Share2 className="size-4" />
-                  ดูในแผนผัง
-                </Link>
-              </Button>
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <Pencil className="size-4" />
+              แก้ไขข้อมูล
+            </Button>
+            <Button asChild variant="outline">
+              <Link to={`/graph?person=${person.id}`}>
+                <Share2 className="size-4" />
+                ดูในแผนผัง
+              </Link>
+            </Button>
           </div>
         </div>
         {stats.total_relationships > 0 && (
@@ -91,7 +91,7 @@ export function PersonProfilePage() {
       </section>
 
       <section className={SECTION_CLASS}>
-        <RelationshipList personId={person.id} relationships={relationships} />
+        <RelationshipList person={person} relationships={relationships} />
       </section>
 
       <section className={SECTION_CLASS}>
@@ -107,11 +107,11 @@ export function PersonProfilePage() {
                   className="absolute top-1.5 -left-[23px] size-3 rounded-full"
                   style={{ backgroundColor: readableTypeColor(event.color) }}
                 />
-                <div className="text-xs text-muted-foreground tabular-nums">{formatDate(event.date)}</div>
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  {event.event === "started" ? "เริ่มเมื่อ" : "จบเมื่อ"} {formatDate(event.date)}
+                </div>
                 <div>
-                  {event.event === "started"
-                    ? `เริ่มเป็น${event.relationship_type}กับ `
-                    : `จบการเป็น${event.relationship_type}กับ `}
+                  <span className="font-medium">{event.relationship_type}</span> กับ{" "}
                   <Link
                     to={`/people/${event.with_person_id}`}
                     className="font-medium underline decoration-primary decoration-2 underline-offset-4 transition-colors duration-200 hover:text-primary"

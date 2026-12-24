@@ -47,7 +47,7 @@ export function ProfilePanel({ personId, onSelectPerson }: ProfilePanelProps) {
           ดูโปรไฟล์เต็ม
         </Link>
       </Button>
-      <RelationshipList personId={person.id} relationships={relationships} onSelectPerson={onSelectPerson} />
+      <RelationshipList person={person} relationships={relationships} onSelectPerson={onSelectPerson} />
     </div>
   );
 }

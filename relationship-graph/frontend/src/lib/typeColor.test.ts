@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readableTypeColor } from "@/lib/typeColor";
+import { iconColorOn, readableTypeColor } from "@/lib/typeColor";
 
 describe("readableTypeColor", () => {
   it("swaps near-black colours for the foreground", () => {
@@ -15,5 +15,21 @@ describe("readableTypeColor", () => {
 
   it("leaves anything that is not a hex colour alone", () => {
     expect(readableTypeColor("tomato")).toBe("tomato");
+  });
+});
+
+describe("iconColorOn", () => {
+  it("is near-black on light colours and white on deep ones", () => {
+    for (const light of ["#FACC15", "#EAB308", "#06B6D4", "#F97316"]) {
+      expect(iconColorOn(light)).toBe("#2B241F");
+    }
+    for (const deep of ["#6366F1", "#DC2626", "#16A34A", "#64748B"]) {
+      expect(iconColorOn(deep)).toBe("#FFFFFF");
+    }
+  });
+
+  it("follows the theme on a token filled with the foreground", () => {
+    expect(iconColorOn("#171717")).toBe("var(--background)");
+    expect(iconColorOn("var(--foreground)")).toBe("var(--background)");
   });
 });

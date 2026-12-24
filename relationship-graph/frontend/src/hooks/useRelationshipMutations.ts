@@ -7,6 +7,7 @@ function useInvalidateRelationships() {
   const queryClient = useQueryClient();
   return () => {
     queryClient.invalidateQueries({ queryKey: ["relationships"] });
+    queryClient.invalidateQueries({ queryKey: ["people"] });
     queryClient.invalidateQueries({ queryKey: ["person-profile"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
     queryClient.invalidateQueries({ queryKey: ["graph"] });

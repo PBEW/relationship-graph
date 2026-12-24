@@ -1,5 +1,6 @@
 import { Plus, UserPlus, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { PersonFormDialog } from "@/components/admin/PersonFormDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -26,6 +27,7 @@ import type { Gender } from "@/types";
 const ALL = "all";
 
 export function PeoplePage() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [gender, setGender] = useState<Gender | typeof ALL>(ALL);
   const [country, setCountry] = useState(ALL);
@@ -123,7 +125,7 @@ export function PeoplePage() {
       ) : isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full rounded-2xl" />
+            <Skeleton key={i} className="h-32 w-full rounded-2xl" />
           ))}
         </div>
       ) : !data || data.items.length === 0 ? (
@@ -164,7 +166,12 @@ export function PeoplePage() {
         />
       )}
 
-      <PersonFormDialog open={addOpen} onOpenChange={setAddOpen} person={null} />
+      <PersonFormDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        person={null}
+        onCreated={(id) => navigate(`/people/${id}`)}
+      />
     </div>
   );
 }

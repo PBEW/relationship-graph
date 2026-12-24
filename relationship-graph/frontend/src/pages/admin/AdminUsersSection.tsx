@@ -97,6 +97,7 @@ export function AdminUsersSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {/* On your own row: the server refuses self-delete, and switching yourself off logs you out. */}
               {users.map((user) => (
                 <TableRow key={user.id}>
                   <TableCell className="whitespace-normal">
@@ -116,7 +117,7 @@ export function AdminUsersSection() {
                       <Switch
                         checked={user.is_active}
                         onCheckedChange={(checked) => void toggleActive(user, checked)}
-                        disabled={updateUser.isPending}
+                        disabled={updateUser.isPending || user.username === currentUsername}
                         aria-label={user.is_active ? `ระงับการใช้งาน ${user.username}` : `เปิดใช้งาน ${user.username}`}
                       />
                       <span className="hidden text-xs text-muted-foreground sm:inline">
@@ -134,7 +135,7 @@ export function AdminUsersSection() {
                     <RowActions
                       className="justify-end"
                       onEdit={() => openEdit(user)}
-                      onDelete={() => setDeletingUser(user)}
+                      onDelete={user.username === currentUsername ? undefined : () => setDeletingUser(user)}
                     />
                   </TableCell>
                 </TableRow>

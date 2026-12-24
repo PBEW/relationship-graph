@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { getApiErrorMessage } from "@/api/client";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
+import { PersonCombobox } from "@/components/admin/PersonCombobox";
 import { RelationshipFormDialog } from "@/components/admin/RelationshipFormDialog";
 import { RowActions } from "@/components/admin/RowActions";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -39,6 +40,7 @@ import type { Relationship, RelationshipStatus } from "@/types";
 
 export function AdminRelationshipsSection() {
   const [page, setPage] = useState(1);
+  const [personFilter, setPersonFilter] = useState<string>();
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<RelationshipStatus | "all">("all");
 
@@ -46,6 +48,7 @@ export function AdminRelationshipsSection() {
   const { data, isLoading, isError, error, refetch } = useRelationships({
     page,
     per_page: 10,
+    person_id: personFilter,
     relationship_type_id: typeFilter === "all" ? undefined : typeFilter,
     status: statusFilter === "all" ? undefined : statusFilter,
   });
@@ -78,7 +81,22 @@ export function AdminRelationshipsSection() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <div className="sm:w-60">
+            <PersonCombobox
+              aria-label="กรองตามคน"
+              placeholder="ทุกคน"
+              value={personFilter}
+              onChange={(id) => {
+                setPersonFilter(id);
+                setPage(1);
+              }}
+              onClear={() => {
+                setPersonFilter(undefined);
+                setPage(1);
+              }}
+            />
+          </div>
           <Select
             value={typeFilter}
             onValueChange={(v) => {
@@ -164,7 +182,11 @@ export function AdminRelationshipsSection() {
                     </div>
                   </TableCell>
                   <TableCell className="whitespace-normal">
-                    <TypeBadge name={rel.relationship_type.name} color={rel.relationship_type.color} />
+                    <TypeBadge
+                      name={rel.relationship_type.name}
+                      color={rel.relationship_type.color}
+                      icon={rel.relationship_type.icon}
+                    />
                   </TableCell>
                   <TableCell className="hidden lg:table-cell">
                     <Badge variant={rel.status === "active" ? "secondary" : "outline"}>

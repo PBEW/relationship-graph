@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { getApiErrorMessage } from "@/api/client";
+import { ChoiceChips } from "@/components/common/ChoiceChips";
+import { TypeBadge } from "@/components/relationships/TypeBadge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,7 +19,6 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -29,19 +30,21 @@ import {
   useCreateRelationshipType,
   useUpdateRelationshipType,
 } from "@/hooks/useRelationshipTypeMutations";
+import { RELATIONSHIP_ICONS } from "@/lib/relationshipIcons";
 import type { RelationshipType } from "@/types";
 
-const COMMON_ICONS = [
-  "users", "users-round", "heart", "heart-crack", "handshake", "gem",
-  "swords", "ban", "mic-off", "shield", "home", "star",
-];
+const ICON_OPTIONS = [...RELATIONSHIP_ICONS].map(([value, { Icon, label }]) => ({
+  value,
+  label,
+  content: <Icon className="size-5" />,
+}));
 
 const relationshipTypeFormSchema = z.object({
   name: z.string().min(1, "กรุณากรอกชื่อ").max(50),
   color: z
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, "ต้องเป็นรหัสสีแบบ # ตามด้วย 6 ตัว เช่น #06B6D4"),
-  icon: z.string().min(1, "กรุณากรอกชื่อไอคอน").max(50),
+  icon: z.string().min(1, "กรุณาเลือกไอคอน").max(50),
   description: z.string().optional(),
 });
 
@@ -51,7 +54,7 @@ function toFormValues(rt: RelationshipType | null): RelationshipTypeFormValues {
   return {
     name: rt?.name ?? "",
     color: rt?.color ?? "#0D9488",
-    icon: rt?.icon ?? "",
+    icon: rt?.icon ?? "users",
     description: rt?.description ?? "",
   };
 }
@@ -154,18 +157,23 @@ export function RelationshipTypeFormDialog({
                 <FormItem>
                   <FormLabel>ไอคอน</FormLabel>
                   <FormControl>
-                    <Input {...field} list="icon-suggestions" placeholder="เช่น heart" />
+                    <ChoiceChips
+                      label="ไอคอน"
+                      name={field.name}
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={ICON_OPTIONS}
+                    />
                   </FormControl>
-                  <datalist id="icon-suggestions">
-                    {COMMON_ICONS.map((icon) => (
-                      <option key={icon} value={icon} />
-                    ))}
-                  </datalist>
-                  <FormDescription>ใส่ชื่อไอคอนเป็นภาษาอังกฤษ เช่น heart หรือ users</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              ตัวอย่าง
+              <TypeBadge name={form.watch("name") || "ชื่อประเภท"} color={colorValue} icon={form.watch("icon")} />
+            </p>
 
             <FormField
               control={form.control}

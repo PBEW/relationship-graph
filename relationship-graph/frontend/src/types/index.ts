@@ -17,10 +17,12 @@ export interface Person {
   bio: string | null;
   created_at: string;
   updated_at: string;
+  /** Only on GET /api/people items. Optional: the frontend and backend deploy separately. */
+  relationship_count?: number;
 }
 
 export type PersonInput = Partial<
-  Omit<Person, "id" | "created_at" | "updated_at">
+  Omit<Person, "id" | "created_at" | "updated_at" | "relationship_count">
 > &
   Pick<Person, "display_name">;
 
@@ -97,7 +99,8 @@ export interface PersonProfile {
 export interface DashboardStats {
   total_people: number;
   total_relationships: number;
-  relationship_distribution: { name: string; color: string; count: number }[];
+  // icon is optional: the frontend and backend deploy separately.
+  relationship_distribution: { name: string; color: string; icon?: string; count: number }[];
   most_connected: {
     person_id: string;
     display_name: string;

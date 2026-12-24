@@ -20,7 +20,8 @@ const NAME_LINK_CLASS =
   "rounded-sm font-medium underline decoration-primary decoration-2 underline-offset-4 transition-colors duration-200 hover:text-primary";
 
 interface RelationshipListProps {
-  personId: string;
+  /** Whose relationships these are. */
+  person: { id: string; display_name: string };
   relationships: Relationship[];
   /** Stay on the page when a name is pressed; without it, names link to profiles. */
   onSelectPerson?: (personId: string) => void;
@@ -31,7 +32,7 @@ interface RelationshipListProps {
  * adding, editing and deleting in place. This is the shared core of the profile
  * page and the graph panel.
  */
-export function RelationshipList({ personId, relationships, onSelectPerson }: RelationshipListProps) {
+export function RelationshipList({ person, relationships, onSelectPerson }: RelationshipListProps) {
   const { isAuthenticated } = useAuth();
   const deleteRelationship = useDeleteRelationship();
   const [formOpen, setFormOpen] = useState(false);
@@ -59,7 +60,7 @@ export function RelationshipList({ personId, relationships, onSelectPerson }: Re
   };
 
   const renderRow = (relationship: Relationship) => {
-    const other = relationship.person_a_id === personId ? relationship.person_b : relationship.person_a;
+    const other = relationship.person_a_id === person.id ? relationship.person_b : relationship.person_a;
     const period = formatDateRange(relationship.start_date, relationship.end_date, relationship.status);
 
     return (
@@ -68,7 +69,11 @@ export function RelationshipList({ personId, relationships, onSelectPerson }: Re
         <div className="flex min-w-0 flex-1 flex-col gap-1 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-3">
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              <TypeBadge name={relationship.relationship_type.name} color={relationship.relationship_type.color} />
+              <TypeBadge
+                name={relationship.relationship_type.name}
+                color={relationship.relationship_type.color}
+                icon={relationship.relationship_type.icon}
+              />
               <span>กับ</span>
               {onSelectPerson ? (
                 <button type="button" onClick={() => onSelectPerson(other.id)} className={NAME_LINK_CLASS}>
@@ -103,7 +108,7 @@ export function RelationshipList({ personId, relationships, onSelectPerson }: Re
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">ความสัมพันธ์</h2>
         {isAuthenticated && relationships.length > 0 && (
-          <Button size="sm" variant="outline" onClick={openAdd}>
+          <Button size="sm" onClick={openAdd}>
             <Plus className="size-4" />
             เพิ่มความสัมพันธ์
           </Button>
@@ -147,7 +152,7 @@ export function RelationshipList({ personId, relationships, onSelectPerson }: Re
         open={formOpen}
         onOpenChange={setFormOpen}
         relationship={editing}
-        defaultPersonId={personId}
+        person={person}
       />
       <ConfirmDialog
         open={!!deleting}

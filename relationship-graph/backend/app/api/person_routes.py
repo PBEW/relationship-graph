@@ -1,7 +1,12 @@
 """Person endpoints."""
 from flask import Blueprint, jsonify, request
 
-from app.schemas.person_schema import person_query_schema, person_schema, person_write_schema
+from app.schemas.person_schema import (
+    person_list_item_schema,
+    person_query_schema,
+    person_schema,
+    person_write_schema,
+)
 from app.schemas.relationship_schema import relationship_schema
 from app.services.person_service import PersonService
 from app.utils.activity import record_activity
@@ -17,7 +22,7 @@ service = PersonService()
 def list_people():
     params = person_query_schema.load(request.args)
     pagination = service.list_people(**params)
-    return jsonify(paginated_response(pagination, person_schema))
+    return jsonify(paginated_response(pagination, person_list_item_schema))
 
 
 @person_bp.get("/<uuid:person_id>")

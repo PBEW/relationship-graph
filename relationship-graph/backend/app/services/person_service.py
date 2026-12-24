@@ -20,7 +20,11 @@ class PersonService:
 
     def list_people(self, *, search=None, gender=None, country=None, page=1, per_page=20):
         query = self.repo.query(search=search, gender=gender, country=country)
-        return self.repo.paginate(query, page, per_page)
+        pagination = self.repo.paginate(query, page, per_page)
+        counts = self.repo.relationship_counts([person.id for person in pagination.items])
+        for person in pagination.items:
+            person.relationship_count = counts.get(person.id, 0)
+        return pagination
 
     def get_person(self, person_id) -> Person:
         person = self.repo.get_by_id(person_id)

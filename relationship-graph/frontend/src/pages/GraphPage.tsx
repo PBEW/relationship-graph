@@ -256,6 +256,7 @@ function GraphCanvas({ data }: { data: GraphData }) {
         data: {
           label: e.relationship_type.name,
           color: readableTypeColor(e.relationship_type.color),
+          icon: e.relationship_type.icon,
           status: e.status,
           dimmed: !!activeHoverId && !touchesHovered,
           emphasized: inRing || touchesHovered,
@@ -445,22 +446,26 @@ function GraphCanvas({ data }: { data: GraphData }) {
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--border)" />
           {/* Its built-in fit can't see the mobile panel, so ours follows and corrects it. */}
           <Controls position="top-right" showInteractive={false} onFitView={scheduleFit} />
-          <MiniMap pannable zoomable nodeColor={MINIMAP_COLOR} nodeStrokeWidth={0} className="max-md:hidden!" />
-          <Panel position="top-left" className="m-3! flex max-w-[70%] flex-col items-start gap-2">
-            {focusedPersonId && (
+          {/* A ring already fits the screen, and there the map would cover one of its people. */}
+          {!focusedPersonId && (
+            <MiniMap pannable zoomable nodeColor={MINIMAP_COLOR} nodeStrokeWidth={0} className="max-md:hidden!" />
+          )}
+          <Panel position="top-left" className="m-3! max-w-[70%]">
+            {focusedPersonId ? (
               <Button size="sm" className="rounded-full shadow-soft" onClick={clearFocus}>
                 <Users className="size-4" />
                 ดูทุกคน
               </Button>
+            ) : (
+              <p
+                className={cn(
+                  "rounded-full bg-card px-3 py-0.5 text-xs shadow-soft tabular-nums",
+                  panelExpanded && "max-md:hidden",
+                )}
+              >
+                แสดง {visibleNodeIds.size} จาก {data.nodes.length} คน · {visibleEdges.length} ความสัมพันธ์
+              </p>
             )}
-            <p
-              className={cn(
-                "rounded-full bg-card px-3 py-0.5 text-xs shadow-soft tabular-nums",
-                panelExpanded && "max-md:hidden",
-              )}
-            >
-              แสดง {visibleNodeIds.size} จาก {data.nodes.length} คน · {visibleEdges.length} ความสัมพันธ์
-            </p>
           </Panel>
         </ReactFlow>
       </div>

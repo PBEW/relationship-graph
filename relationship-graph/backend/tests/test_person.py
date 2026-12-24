@@ -115,3 +115,22 @@ def test_pagination_respects_per_page_and_max(client, auth_headers, make_person)
 
     over_max = client.get("/api/people?per_page=1000", headers=auth_headers)
     assert over_max.status_code == 422
+
+
+def test_list_people_counts_relationships_on_either_side(
+    client, auth_headers, make_person, make_relationship
+):
+    both_sides = make_person(display_name="Both Sides")
+    friend = make_person(display_name="Friend")
+    ex = make_person(display_name="Ex")
+    make_person(display_name="Loner")
+    make_relationship(both_sides, friend)
+    make_relationship(ex, both_sides, status="ended")
+
+    body = client.get("/api/people", headers=auth_headers).get_json()
+
+    counts = {p["display_name"]: p["relationship_count"] for p in body["items"]}
+    assert counts == {"Both Sides": 2, "Friend": 1, "Ex": 1, "Loner": 0}
+
+    single = client.get(f"/api/people/{both_sides.id}", headers=auth_headers)
+    assert "relationship_count" not in single.get_json()["person"]

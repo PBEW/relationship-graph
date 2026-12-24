@@ -56,7 +56,7 @@ Safety rules (409 on violation): you can't delete your own account, and you can'
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/people` | List people. Query: `page`, `per_page` (max 100), `search` (matches display name, nickname, VRChat name, Discord, Steam, Twitter), `gender`, `country`. |
+| GET | `/api/people` | List people. Query: `page`, `per_page` (max 100), `search` (matches display name, nickname, VRChat name, Discord, Steam, Twitter), `gender`, `country`. Each item also carries `relationship_count`: how many relationships that person is in, on either side, active and ended. No other people response has it, and it can't be written. |
 | GET | `/api/people/<uuid>` | Get a person's full profile: person, all relationships, computed timeline, and stats. |
 | POST | `/api/people` | Create a person. Body: `display_name` (required) + optional `nickname`, `vrchat_name`, `discord`, `steam`, `twitter`, `country`, `gender`, `birthday`, `bio`, `avatar`. |
 | PUT | `/api/people/<uuid>` | Partial update — any subset of the create fields. |
@@ -107,7 +107,7 @@ Two people can hold only one **active** relationship of a given type — creatin
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/dashboard/stats` | `total_people`, `total_relationships`, `relationship_distribution` (count per type), `most_connected` (top 10), `recently_added` (last 10). |
+| GET | `/api/dashboard/stats` | `total_people`, `total_relationships`, `relationship_distribution` (`name`, `color`, `icon` and `count` per type), `most_connected` (top 10), `recently_added` (last 10). |
 
 ## Graph
 
@@ -132,4 +132,4 @@ Images live in the database rather than on disk, because the free hosting tier w
 
 ---
 
-Implemented and smoke-tested against SQLite (no local/Docker Postgres available in the dev environment) — full CRUD, search, pagination, validation errors, cascade delete, the in-use guard on relationship types, the full auth flow (login, bad password, disabled account, missing/expired/revoked/wrong-type tokens, refresh, logout), user management (create/list/update/delete, role and last-super-admin safety checks), and the profile/timeline/dashboard/graph aggregations all verified working end-to-end (48 pytest cases). Not yet verified against real PostgreSQL (see `database/README.md`).
+Implemented and smoke-tested against SQLite (no local/Docker Postgres available in the dev environment) — full CRUD, search, pagination, validation errors, cascade delete, the in-use guard on relationship types, the full auth flow (login, bad password, disabled account, missing/expired/revoked/wrong-type tokens, refresh, logout), user management (create/list/update/delete, role and last-super-admin safety checks), and the profile/timeline/dashboard/graph aggregations all verified working end-to-end (81 pytest cases). Not yet verified against real PostgreSQL (see `database/README.md`).
