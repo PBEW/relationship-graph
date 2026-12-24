@@ -34,7 +34,7 @@ Used casually in a browser, often beside VRChat or Discord, on desktop and phone
 ## Brand Commitments
 
 - Name: นี้มันเรื่องราวสไปซี้นิ่.
-- Logo: the VR-headset meme face in `relationship-graph/frontend/src/components/layout/Logo.tsx`.
+- Logo: a grinning chilli in a VR headset, on fire (repeated in `public/favicon.svg`), in `relationship-graph/frontend/src/components/layout/Logo.tsx`.
 
 ## Evidence on Hand
 
