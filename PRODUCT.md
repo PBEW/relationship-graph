@@ -33,7 +33,7 @@ Used casually in a browser, often beside VRChat or Discord, on desktop and phone
 
 ## Brand Commitments
 
-- Name: 3 ชั่วโมงไร้ค่า.
+- Name: นี้มันเรื่องราวสไปซี้นิ่.
 - Logo: the VR-headset meme face in `relationship-graph/frontend/src/components/layout/Logo.tsx`.
 
 ## Evidence on Hand

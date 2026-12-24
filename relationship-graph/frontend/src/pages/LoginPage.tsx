@@ -56,10 +56,7 @@ export function LoginPage() {
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-6">
       <div className="flex flex-col items-center gap-3 text-center">
         <Logo className="size-24" />
-        <h1 className="text-3xl font-semibold">3 ชั่วโมงไร้ค่า</h1>
-        <p className="max-w-sm text-balance text-muted-foreground">
-          เข้าสู่ระบบเพื่อดูว่าใครเกี่ยวข้องกับใคร
-        </p>
+        <h1 className="text-3xl font-semibold text-balance">นี้มันเรื่องราวสไปซี้นิ่</h1>
       </div>
 
       <div className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-soft">

@@ -24,7 +24,7 @@ function TopBar() {
       <Link to="/" aria-label="หน้าค้นหา" className="flex min-w-0 items-center gap-2 rounded-md">
         <Logo className="size-9 shrink-0" />
         {/* The four labelled destinations need this width on small laptops. */}
-        <span className="truncate text-lg font-semibold md:hidden lg:inline">3 ชั่วโมงไร้ค่า</span>
+        <span className="truncate text-lg font-semibold md:hidden lg:inline">นี้มันเรื่องราวสไปซี้นิ่</span>
       </Link>
 
       <nav aria-label="เมนูหลัก" className="hidden flex-1 items-center justify-center gap-1 md:flex">

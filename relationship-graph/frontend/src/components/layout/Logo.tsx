@@ -1,7 +1,7 @@
 /** A little cursed VRChat-meme face wearing a VR headset - the app's brand mark. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" className={className} role="img" aria-label="โลโก้ 3 ชั่วโมงไร้ค่า">
+    <svg viewBox="0 0 64 64" className={className} role="img" aria-label="โลโก้ นี้มันเรื่องราวสไปซี้นิ่">
       <defs>
         <linearGradient id="logo-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FF7A4D" />
